@@ -30,7 +30,8 @@ var Montage = require("core/core").Montage,
     //DataEvent = (require)("../model/data-event").DataEvent,
     DataObject = require("../model/data-object").DataObject,
     CountedSet = require("core/counted-set").CountedSet,
-    DataQuery = require("../model/data-query").DataQuery;
+    DataQuery = require("../model/data-query").DataQuery,
+    DataStream = require("./data-stream").DataStream;
 
 require("../../core/collections/shim-object");
 
@@ -144,6 +145,34 @@ const RawDataService = exports.RawDataService = class RawDataService extends Dat
     handleReadOperation(readOperation) {
 
         /*
+            When possible, read operations for the same type received within combineReadOperationsDebounceDelay
+            of each other are combined
+            into a single read operation whose criteria is the "or" of each one's criteria.
+            Results are distributed back to each original read operation's dataStream
+            in _distributeCombinedReadOperationResults().
+
+            If promisesReadCompletionOperation is true, the promise returned resolves to a
+            ReadCompletedOperation / ReadFailedOperation specific to readOperation.
+        */
+        if (this._canCombineReadOperation(readOperation)) {
+            return this._queueReadOperationToCombine(readOperation);
+        }
+
+        return this._handleReadOperationWithDelegate(readOperation);
+    }
+
+    /**
+     * Gives the delegate a chance to act on readOperation before it's handled by _handleReadOperation()
+     *
+     * @private
+     * @method
+     * @argument {DataOperation} readOperation
+     * @argument {?Function} onDefaultPrevented - called if the delegate prevented readOperation from being handled
+     * @returns {undefined|Promise}
+     */
+    _handleReadOperationWithDelegate(readOperation, onDefaultPrevented) {
+
+        /*
             This gives a chance to the delegate to do something async by returning a Promise from rawDataServiceWillHandleReadOperation(readOperation).
             When that promise resolves, then we check if readOperation.defaultPrevented, if yes, the we don't handle it, otherwise we proceed.
 
@@ -162,6 +191,8 @@ const RawDataService = exports.RawDataService = class RawDataService extends Dat
                     if (this.promisesReadCompletionOperation) {
                         return resultPromise
                     }
+                } else if (onDefaultPrevented) {
+                    onDefaultPrevented(readOperation);
                 }
             });
         } else {
@@ -177,6 +208,445 @@ const RawDataService = exports.RawDataService = class RawDataService extends Dat
             return readOperationCompletionPromise;
         }
 
+    }
+
+    /***************************************************************************
+     * Combining read operations
+     */
+
+    /**
+     * Wether read operations for the same type, received within
+     * combineReadOperationsDebounceDelay of each other, should be combined into one read operation.
+     *
+     * @property {Boolean}
+     */
+    get combinesReadOperations() {
+        return this._combinesReadOperations !== undefined ? this._combinesReadOperations : true;
+    }
+    set combinesReadOperations(value) {
+        this._combinesReadOperations = value;
+    }
+
+    /**
+     * Debounce delay, in ms, used to combine read operations: pending read operations are combined
+     * and handled once no new read operation to combine has been received for that long.
+     *
+     * @property {Number}
+     * @default 50
+     */
+    get combineReadOperationsDebounceDelay() {
+        return this._combineReadOperationsDebounceDelay !== undefined ? this._combineReadOperationsDebounceDelay : 50;
+    }
+    set combineReadOperationsDebounceDelay(value) {
+        this._combineReadOperationsDebounceDelay = value;
+    }
+
+    /**
+     * Map: ObjectDescriptor -> Map: identity -> readOperationParts
+     *
+     * @private
+     */
+    get _pendingReadOperationPartsByTypeToCombine() {
+        return this.__pendingReadOperationPartsByTypeToCombine || (this.__pendingReadOperationPartsByTypeToCombine = new Map());
+    }
+
+    /**
+     * Combined read operations created by this service, so we never try to combine them again
+     *
+     * @private
+     */
+    get _combinedReadOperations() {
+        return this.__combinedReadOperations || (this.__combinedReadOperations = new WeakSet());
+    }
+
+    /**
+     * Answers wether readOperation can be queued to be combined with other read operations.
+     *
+     * Results of a combined read are distributed to each original read operation's
+     * dataStream, so only read operations carrying a local dataStream can be combined.
+     * Read operations that can't safely be merged in a single "or" criteria
+     * (no criteria, sizeLimit, orderings, batchSize...) are handled on their own.
+     *
+     * @private
+     * @method
+     * @argument {DataOperation} readOperation
+     * @returns {Boolean}
+     */
+    _canCombineReadOperation(readOperation) {
+        let criteria = readOperation.criteria,
+            data = readOperation._data;
+
+        return !!(
+            this.combinesReadOperations &&
+            readOperation.dataStream &&
+            criteria &&
+            criteria.name !== RawForeignValueToObjectConverter.RawForeignValueToObjectConverterCombinedCriteria &&
+            !this._combinedReadOperations.has(readOperation) &&
+            this.handlesType(readOperation.target) &&
+            !(data && (data.sizeLimit || data.batchSize || data.orderings || data.includesChildObjectDescriptors === false))
+        );
+    }
+
+    /**
+     * Adds readOperation to the pending read operations to combine for its target and identity,
+     * and (re)starts the debounce timer that will process them.
+     *
+     * @private
+     * @method
+     * @argument {DataOperation} readOperation
+     * @returns {undefined|Promise<DataOperation>} - if promisesReadCompletionOperation is true, a promise
+     * resolving to the operation completing readOperation.
+     */
+    _queueReadOperationToCombine(readOperation) {
+        let type = readOperation.target,
+            readOperationPartsByIdentity = this._pendingReadOperationPartsByTypeToCombine.get(type),
+            readOperationParts;
+
+        if (!readOperationPartsByIdentity) {
+            this._pendingReadOperationPartsByTypeToCombine.set(type, (readOperationPartsByIdentity = new Map()));
+        }
+
+        readOperationParts = readOperationPartsByIdentity.get(readOperation.identity);
+        if (!readOperationParts) {
+            readOperationParts = {
+                criteriaByKey: new Map(),
+                criteria: [],
+                readOperations: [],
+                readExpressions: undefined,
+                referrerOperations: [],
+                completionPromiseResolveByReadOperation: new Map(),
+                isSettled: false
+            };
+            readOperationPartsByIdentity.set(readOperation.identity, readOperationParts);
+        }
+
+        readOperationParts.readOperations.push(readOperation);
+
+        if (readOperation.hints && readOperation.hints.referrerOperation) {
+            readOperationParts.referrerOperations.push(readOperation.hints.referrerOperation);
+        }
+        if (readOperation.hints && readOperation.hints.referrerOperations) {
+            readOperationParts.referrerOperations.push.apply(readOperationParts.referrerOperations, readOperation.hints.referrerOperations);
+        }
+
+        let key = readOperation.criteria.toString();
+        //Only add criteria if it's new. The only reason this can happen
+        //is if the read operation has different readExpressions than the earlier ones.
+        //If the readExpressions are the same, it will have been caught by DataService's registeredDataStream
+        if (!readOperationParts.criteriaByKey.has(key)) {
+            readOperationParts.criteria.push(readOperation.criteria);
+            readOperationParts.criteriaByKey.set(key, readOperation.criteria);
+        }
+
+        let readExpressions = readOperation.data && readOperation.data.readExpressions;
+        if (readExpressions && readExpressions.length) {
+            if (!readOperationParts.readExpressions) {
+                readOperationParts.readExpressions = new Set();
+            }
+            for (let i = 0, n = readExpressions.length; i < n; i++) {
+                readOperationParts.readExpressions.add(readExpressions[i]);
+            }
+        }
+
+        //Debounce: each new read operation to combine restarts the timer
+        if (this._combineReadOperationsTimeout) {
+            clearTimeout(this._combineReadOperationsTimeout);
+        }
+        this._combineReadOperationsTimeout = setTimeout(() => {
+            this._combinePendingReadOperations();
+        }, this.combineReadOperationsDebounceDelay);
+
+        if (this.promisesReadCompletionOperation) {
+            let completionPromiseResolvers = Promise.withResolvers();
+            readOperationParts.completionPromiseResolveByReadOperation.set(readOperation, completionPromiseResolvers.resolve);
+            return completionPromiseResolvers.promise;
+        }
+    }
+
+    /**
+     * Processes all pending read operations to combine
+     *
+     * @private
+     * @method
+     */
+    _combinePendingReadOperations() {
+        let pendingReadOperationPartsByType = this._pendingReadOperationPartsByTypeToCombine;
+
+        //Reset before handling, so reads issued while handling are queued for the next debounce
+        this.__pendingReadOperationPartsByTypeToCombine = null;
+        this._combineReadOperationsTimeout = null;
+
+        pendingReadOperationPartsByType.forEach((readOperationPartsByIdentity, type) => {
+            readOperationPartsByIdentity.forEach((readOperationParts) => {
+                try {
+                    this._handleCombinedReadOperationForTypeReadOperationParts(type, readOperationParts);
+                } catch (error) {
+                    this._failCombinedReadOperations(readOperationParts, error);
+                }
+            });
+        });
+    }
+
+    /**
+     * Creates and handles one read operation combining all the read operations in readOperationParts,
+     * then distributes the results to each original read operation's dataStream.
+     *
+     * @private
+     * @method
+     * @argument {ObjectDescriptor} type
+     * @argument {Object} readOperationParts
+     */
+    _handleCombinedReadOperationForTypeReadOperationParts(type, readOperationParts) {
+        let readOperations = readOperationParts.readOperations,
+            firstReadOperation = readOperations[0],
+            combinedCriteria, combinedReadOperation, combinedQuery, combinedStream;
+
+        if (readOperations.length === 1) {
+            this._handleReadOperationsIndividually(readOperationParts);
+            return;
+        }
+
+        if (readOperationParts.criteria.length > 1) {
+            combinedCriteria = Criteria.or(readOperationParts.criteria);
+            combinedCriteria.name = "RawDataServiceCombinedCriteria";
+        } else {
+            combinedCriteria = readOperationParts.criteria[0];
+        }
+
+        combinedReadOperation = new DataOperation();
+        combinedReadOperation.type = DataOperation.Type.ReadOperation;
+        combinedReadOperation.target = type;
+        combinedReadOperation.criteria = combinedCriteria;
+        combinedReadOperation.hints = {};
+
+        if (firstReadOperation.identity) {
+            combinedReadOperation.identity = firstReadOperation.identity;
+        }
+        if (firstReadOperation.locales) {
+            combinedReadOperation.locales = firstReadOperation.locales;
+        }
+
+        combinedQuery = DataQuery.withTypeAndCriteria(type, combinedCriteria);
+        if (readOperationParts.readExpressions && readOperationParts.readExpressions.size > 0) {
+            combinedQuery.readExpressions = combinedReadOperation.data.readExpressions = Array.from(readOperationParts.readExpressions);
+        }
+
+        if (readOperationParts.referrerOperations.length) {
+            combinedReadOperation.hints.referrerOperations = readOperationParts.referrerOperations;
+            combinedReadOperation.referrers = readOperationParts.referrerOperations;
+        }
+
+        /*
+            Response operations to combinedReadOperation find their stream via referrer.dataStream
+            (see contextForPendingDataOperation()), so results are mapped into combinedStream
+        */
+        combinedStream = new DataStream();
+        combinedStream.query = combinedQuery;
+        combinedReadOperation.dataStream = combinedStream;
+
+        this._combinedReadOperations.add(combinedReadOperation);
+
+        combinedStream.then((combinedReadValues) => {
+            this._distributeCombinedReadOperationResults(readOperationParts, combinedReadValues);
+        }, (error) => {
+            this._failCombinedReadOperations(readOperationParts, error);
+        });
+
+        /*
+            We handle combinedReadOperation directly rather than dispatching it, as the original read
+            operations were already dispatched and other RawDataServices got the chance to handle them.
+        */
+        let combinedCompletionPromise = this._handleReadOperationWithDelegate(combinedReadOperation, () => {
+            /*
+                The delegate prevented combinedReadOperation from being handled
+                (e.g. SynchronizationDataService found it in its destination data service).
+                combinedStream will never complete, so we let each original read operation
+                get its own chance to be handled.
+            */
+            if (!readOperationParts.isSettled) {
+                this._handleReadOperationsIndividually(readOperationParts);
+            }
+        });
+
+        if (this.promisesReadCompletionOperation && combinedCompletionPromise) {
+            combinedCompletionPromise.then((combinedCompletionOperation) => {
+                if (readOperationParts.isSettled) {
+                    return;
+                }
+                if (combinedCompletionOperation && combinedCompletionOperation.type === DataOperation.Type.ReadFailedOperation) {
+                    this._failCombinedReadOperations(readOperationParts, combinedCompletionOperation.data);
+                }
+                //Otherwise results are distributed once combinedStream is done
+            }, (error) => {
+                this._failCombinedReadOperations(readOperationParts, error);
+            });
+        }
+    }
+
+    /**
+     * Handles each read operation of readOperationParts on its own, resolving their completion promise,
+     * if any, with the result
+     *
+     * @private
+     * @method
+     * @argument {Object} readOperationParts
+     */
+    _handleReadOperationsIndividually(readOperationParts) {
+        readOperationParts.isSettled = true;
+
+        for (let i = 0, readOperations = readOperationParts.readOperations, countI = readOperations.length; (i < countI); i++) {
+            let iReadOperation = readOperations[i],
+                iCompletionPromiseResolve = readOperationParts.completionPromiseResolveByReadOperation.get(iReadOperation),
+                iResult;
+
+            try {
+                iResult = this._handleReadOperationWithDelegate(iReadOperation);
+            } catch (error) {
+                iReadOperation.dataStream.dataError(error);
+                iResult = this.responseOperationForReadOperation(iReadOperation, error, null);
+            }
+            iCompletionPromiseResolve?.(iResult);
+        }
+    }
+
+    /**
+     * Resolves the completion promise of readOperation, if any, with a completion operation
+     * specific to readOperation: a ReadCompletedOperation whose data are the data objects
+     * distributed to readOperation's dataStream, or a ReadFailedOperation if error is provided.
+     *
+     * Note: unlike completion operations dispatched by a RawDataService, data contains mapped
+     * data objects, not raw data.
+     *
+     * @private
+     * @method
+     */
+    _resolveCombinedReadOperationCompletion(readOperationParts, readOperation, error) {
+        let completionPromiseResolve = readOperationParts.completionPromiseResolveByReadOperation.get(readOperation);
+
+        if (completionPromiseResolve) {
+            completionPromiseResolve(error
+                ? this.responseOperationForReadOperation(readOperation, error, null)
+                : this.responseOperationForReadOperation(readOperation, null, readOperation.dataStream.data.slice()));
+        }
+    }
+
+    /**
+     * Distributes the data objects resulting from a combined read operation to each original
+     * read operation's dataStream, based on its criteria, then marks those streams done.
+     *
+     * @private
+     * @method
+     * @argument {Object} readOperationParts
+     * @argument {Array<Object>} combinedReadValues
+     */
+    _distributeCombinedReadOperationResults(readOperationParts, combinedReadValues) {
+        if (readOperationParts.isSettled) {
+            return;
+        }
+        readOperationParts.isSettled = true;
+
+        let readOperations = readOperationParts.readOperations,
+            i, countI, iReadOperation, iStream, iCriteria,
+            combinedReadValuesSnapshots,
+            j, countJ = combinedReadValues ? combinedReadValues.length : 0, jValue, jSnapshot;
+
+        for (i = 0, countI = readOperations.length; (i < countI); i++) {
+            iReadOperation = readOperations[i];
+            iStream = iReadOperation.dataStream;
+            iCriteria = iReadOperation.criteria;
+
+            try {
+                let iReadExpressions = iReadOperation._data && iReadOperation._data.readExpressions;
+                if (iReadExpressions && iReadExpressions.length && iCriteria && iCriteria.parameters) {
+                    let firstValueDataIdentifier = countJ > 0 && this.dataIdentifierForObject(combinedReadValues[0]),
+                        mappingService = (firstValueDataIdentifier && firstValueDataIdentifier.dataService) || this,
+                        mapping = mappingService.mappingForType(iReadOperation.target),
+                        rule = mapping && mapping.objectMappingRuleForPropertyName(iReadExpressions[0]);
+
+                    if (rule && rule.converter && rule.converter.convertCriteriaForValue) {
+                        iCriteria = rule.converter.convertCriteriaForValue(typeof iCriteria.parameters === "string" ? iCriteria.parameters : iCriteria.parameters.id);
+                    }
+                }
+
+                for (j = 0; (j < countJ); j++) {
+                    jValue = combinedReadValues[j];
+                    jSnapshot = combinedReadValuesSnapshots && combinedReadValuesSnapshots[j];
+                    if (!jSnapshot) {
+                        //In a multi-origin world, we have to use where the current object actually came from:
+                        let jDataIdentifier = this.dataIdentifierForObject(jValue),
+                            jDataService = (jDataIdentifier && jDataIdentifier.dataService) || this;
+
+                        jSnapshot = jDataService.snapshotForObject(jValue);
+                        (combinedReadValuesSnapshots || (combinedReadValuesSnapshots = []))[j] = jSnapshot;
+                    }
+
+                    if ((jSnapshot && iCriteria.evaluate(jSnapshot)) || (countI === 1 && countJ === 1)) {
+                        if (iCriteria.parameters && iCriteria.parameters.indexByEntry) {
+                            /***
+                             * The desired behavior when fetching with a parameter array (e.g. [a, b, c].has(id))
+                             * is to return the results in the same order as the parameters. When doing a combined read,
+                             * PostGreSQLService can only check that a row *exists* in the parameter array. It cannot ensure
+                             * the order.
+                             *
+                             * E.g. say the parameters array is ["aaa", "bbb", "ccc"]. PostgreSQL may return
+                             * [{id: "bbb"}, {id: "ccc"}, {id: "aaa"}].
+                             *
+                             * The method below utilizes rawData.<sourcePropertyName>.indexByEntry to correct the order
+                             */
+                            this._insertIntoResultBasedOnPositionInCriteria(jValue, iStream.data, iCriteria);
+                        } else {
+                            iStream.addData(jValue);
+                        }
+                    }
+                }
+
+                iStream.dataDone();
+                this._resolveCombinedReadOperationCompletion(readOperationParts, iReadOperation);
+            } catch (error) {
+                iStream.dataError(error);
+                this._resolveCombinedReadOperationCompletion(readOperationParts, iReadOperation, error);
+            }
+        }
+    }
+
+    /**
+     * Rejects the dataStream of each read operation of readOperationParts with error,
+     * and resolves their completion promise, if any, with a ReadFailedOperation
+     *
+     * @private
+     * @method
+     * @argument {Object} readOperationParts
+     * @argument {Error} error
+     */
+    _failCombinedReadOperations(readOperationParts, error) {
+        if (readOperationParts.isSettled) {
+            return;
+        }
+        readOperationParts.isSettled = true;
+
+        for (let i = 0, readOperations = readOperationParts.readOperations, countI = readOperations.length; (i < countI); i++) {
+            readOperations[i].dataStream.dataError(error);
+            this._resolveCombinedReadOperationCompletion(readOperationParts, readOperations[i], error);
+        }
+    }
+
+    /**
+     * Puts value in result at the index its primary key has in criteria.parameters.indexByEntry
+     *
+     * @private
+     * @method
+     */
+    _insertIntoResultBasedOnPositionInCriteria(value, result, criteria) {
+        let indexByEntry = criteria.parameters.indexByEntry,
+            index = indexByEntry[this.dataIdentifierForObject(value).primaryKey];
+
+        /*
+            result is ordered or empty, and index tells us where it needs to go
+            If value is already in result at the right index, nothing to do
+        */
+        if (result[index] !== value) {
+            result[index] = value;
+        }
     }
 
 

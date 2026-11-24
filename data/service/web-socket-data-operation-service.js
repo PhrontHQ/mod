@@ -828,51 +828,27 @@ WebSocketDataOperationService.addClassProperties({
 
     handleReadOperation: {
         value: function (readOperation) {
-            let readOperationCompletionPromise;
-
 
             if(readOperation.target.name === "OAuthAccessToken") {
                 return;
             }
 
-
             /*
-                This gives a chance to the delegate to do something async by returning a Promise from rawDataServiceWillHandleReadOperation(readOperation).
-                When that promise resolves, then we check if readOperation.defaultPrevented, if yes, the we don't handle it, otherwise we proceed.
-
-                Wonky, WIP: needs to work without a delegate actually implementing it.
-                And a RawDataService shouldn't know about all that boilerplate
-
-                Note: If there was a default delegate shared that would implement rawDataServiceWillHandleReadOperation by returning Promise.resolve(readOperation)
-                it might be simpler, but probably a bit less efficient
-
+                RawDataService.handleReadOperation() combines read operations issued within its debounce delay
+                for the same type, then hands them over, via the delegate's
+                rawDataServiceWillHandleReadOperation(), to our _handleReadOperation()
             */
-            // if (readOperation.criteria && readOperation.criteria.expression === "originDataSnapshot.AzureGraphDataService.id == $id" && readOperation.target.name === "EmploymentPosition") {
-            //     debugger;
-            // }
-            readOperationCompletionPromise = this.callDelegateMethod("rawDataServiceWillHandleReadOperation", this, readOperation);
-            if(readOperationCompletionPromise) {
-                readOperationCompletionPromise = readOperationCompletionPromise.then((readOperation) => {
-                    if(!readOperation.defaultPrevented) {
-                        let resultPromise = this._handleReadOperation(readOperation);
-                        if(this.promisesReadCompletionOperation) {
-                            return resultPromise
-                        }
-                    }
-                });
-            } else {
-                let resultPromise = this._handleReadOperation(readOperation);
-                if(this.promisesReadCompletionOperation) {
-                    readOperationCompletionPromise = resultPromise;
-                }
-            }
+            return RawDataService.prototype.handleReadOperation.call(this, readOperation);
+        }
+    },
 
-            //If we've been asked to return a promise for the read Completion Operation, we do so. Again, this is fragile. IT HAS TO MOVE UP TO RAW DATA SERVICE
-            //WE CAN'T RELY ON INDIVIDUAL DATA SERVICE IMPLEMENTORS TO KNOW ABOUT THAT...
-            if(this.promisesReadCompletionOperation) {
-                return readOperationCompletionPromise;
-            }
-
+    /**
+     * Read operations can only be sent once we have an application identity
+     * (see _handleReadOperation()), so we don't hold them to be combined until then.
+     */
+    _canCombineReadOperation: {
+        value: function (readOperation) {
+            return !!this.application.identity && RawDataService.prototype._canCombineReadOperation.call(this, readOperation);
         }
     },
 
