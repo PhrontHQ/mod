@@ -80,6 +80,23 @@ exports.ExpressionValidationRule = class ExpressionValidationRule extends Valida
      */
     evaluateRule(dataInstance) {
         try {
+            /*
+                TODO: FIXME
+                properties/Relationships involved in the criteria's expression may not have been fetched yet 
+                but evaluateRule evaluates the criteria synchronously, so an expression like:
+
+                    partyPerformanceIndicator.performanceIndicator.unit 
+
+                reads undefined if it isn't fetched. The rule then fails when it shouldn't, or passes because of a == null guard. 
+
+                Since evaluateRule is already async, it could fetch the criteria's paths before evaluating.
+
+                Or this should be done automatically at the criteria level as this is a problem anytime a criteria would be evaluated.
+
+                Another option would be to evaluate the criteria inside the database directly if it's an option, avoiding the fetch of
+                costly intermediate data we may not directly need in the process evalutating the criteria.
+            */
+
             const isValid = this.criteria.evaluate(dataInstance);
 
             if (!isValid) {
