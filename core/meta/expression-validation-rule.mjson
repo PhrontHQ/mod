@@ -6,13 +6,13 @@
             "customPrototype": false,
             "propertyDescriptors": [
                 {
-                    "@": "expression_validation_rule_criteria"
+                    "@": "criteria"
                 }
             ],
             "propertyDescriptorGroups": {
                 "expression-validation-rule": [
                     {
-                        "@": "expression_validation_rule_criteria"
+                        "@": "criteria"
                     }
                 ]
             },
