@@ -360,10 +360,12 @@ const SegmentedControl = (exports.SegmentedControl = class SegmentedControl exte
 
         // 1. --- BATCH READS ---
         // Read all required properties from the DOM at once.
-        const { offsetHeight: height, offsetWidth: width, offsetLeft: left } = segmentElement;
+        const { offsetHeight: height, offsetWidth: width } = segmentElement;
         const newRect = segmentElement.getBoundingClientRect();
-        const parentRect = segmentElement.parentElement.getBoundingClientRect();
-        const leftScrollArrowRect = this.leftScrollArrowElement?.getBoundingClientRect();
+        const container = this.thumbElement.parentElement;
+        const containerRect = container.getBoundingClientRect();
+        const thumbLeft = parseFloat(getComputedStyle(this.thumbElement).left);
+        const x = newRect.left - containerRect.left - container.clientLeft - thumbLeft;
         if (width === 0 || height === 0) {
             console.warn("Segment element has zero width or height, cannot position thumb.");
             return;
@@ -373,12 +375,7 @@ const SegmentedControl = (exports.SegmentedControl = class SegmentedControl exte
         // Apply all style changes to the thumb element at once.
         this.thumbElement.style.height = `${newRect.height}px`;
         this.thumbElement.style.width = `${newRect.width}px`;
-        if (leftScrollArrowRect) {
-            this.thumbElement.style.transform = `translate3d(${newRect.left - parentRect.left + leftScrollArrowRect.width}px, 0, 0)`;
-        } else {
-            this.thumbElement.style.transform = `translate3d(${newRect.left - parentRect.left}px, 0, 0)`;
-        }
-        // this.thumbElement.style.transform = `translate3d(${newRect.left - parentRect.left}px, 0, 0)`;
+        this.thumbElement.style.transform = `translate3d(${x}px, 0, 0)`;
     }
 
     /**

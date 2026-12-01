@@ -37,6 +37,8 @@
 
             > .ModSegmentedControl-scroll-button {
                 padding: 0;
+                background: transparent;
+                border: none;
 
                 > .ModLabeledVisual {
                     gap: 0;
