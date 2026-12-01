@@ -196,7 +196,7 @@ The system handles all validation rules **asynchronously**, where validation ru
     },
     // Single property rule
     "employeeIdFormat": {
-        "prototype": "mod/core/validation/expression-validation-rule",
+        "prototype": "mod/core/meta/expression-validation-rule",
         "values": {
             "message": "Employee ID must be in the format 'E' followed by 5 digits (e.g., E12345).",
             "name": "employeeId",
@@ -211,7 +211,7 @@ The system handles all validation rules **asynchronously**, where validation ru
     },
     // Complex, multi-property rule
     "endDateAfterStartDate": {
-        "prototype": "mod/core/validation/expression-validation-rule",
+        "prototype": "mod/core/meta/expression-validation-rule",
         "values": {
             "message": "End date must be after the start date.",
             "name": "enDate",
