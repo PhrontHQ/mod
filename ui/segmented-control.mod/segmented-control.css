@@ -35,6 +35,18 @@
             border-radius: var(--visual-style-control-border-radius);
             max-width: 100%;
 
+            > .ModSegmentedControl-scroll-button {
+                padding: 0;
+
+                > .ModLabeledVisual {
+                    gap: 0;
+                }
+
+                &.mod--hidden {
+                    display: none;
+                }
+            }
+
             > .ModSegmentedControl-thumb {
                 position: absolute;
                 top: var(--mod-segmented-control-padding);

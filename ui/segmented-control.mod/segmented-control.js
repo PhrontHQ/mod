@@ -36,6 +36,12 @@ const SegmentedControl = (exports.SegmentedControl = class SegmentedControl exte
             selection: { value: null },
 
             /**
+             * Whether the segments have horizontal scrollable overflow.
+             * @type {boolean}
+             */
+            hasOverflow: { value: false },
+
+            /**
              * The disabled state of the segmented control
              * @returns {boolean} True if disabled, false otherwise
              */
@@ -92,6 +98,15 @@ const SegmentedControl = (exports.SegmentedControl = class SegmentedControl exte
         if (segmentsElement) {
             this._handleSegmentsScroll = this._handleSegmentsScroll.bind(this);
             segmentsElement.addEventListener("scroll", this._handleSegmentsScroll);
+            const view = this.element.ownerDocument.defaultView;
+            this._segmentsResizeObserver = new view.ResizeObserver(this._handleSegmentsScroll);
+            this._segmentsResizeObserver.observe(segmentsElement);
+            this._segmentsMutationObserver = new view.MutationObserver(this._handleSegmentsScroll);
+            this._segmentsMutationObserver.observe(segmentsElement, {
+                childList: true,
+                characterData: true,
+                subtree: true,
+            });
             // Check initial scroll state
             this._handleSegmentsScroll();
         }
@@ -106,6 +121,26 @@ const SegmentedControl = (exports.SegmentedControl = class SegmentedControl exte
         if (segmentsElement && this._handleSegmentsScroll) {
             segmentsElement.removeEventListener("scroll", this._handleSegmentsScroll);
         }
+        this._segmentsResizeObserver?.disconnect();
+        this._segmentsMutationObserver?.disconnect();
+    }
+
+    didDraw() {
+        this._handleSegmentsScroll();
+    }
+
+    handleScrollLeftAction(event){
+        const segmentsElement = this.element.querySelector(".ModSegmentedControl-segments");
+        if (segmentsElement) {
+            segmentsElement.scrollBy({ left: -segmentsElement.clientWidth, behavior: "smooth" });
+        }
+    }
+
+    handleScrollRightAction(event){
+        const segmentsElement = this.element.querySelector(".ModSegmentedControl-segments");
+        if (segmentsElement) {
+            segmentsElement.scrollBy({ left: segmentsElement.clientWidth, behavior: "smooth" });
+        }
     }
 
     _handleSegmentsScroll() {
@@ -113,6 +148,7 @@ const SegmentedControl = (exports.SegmentedControl = class SegmentedControl exte
         if (!segmentsElement) return;
         
         const isScrollable = segmentsElement.scrollWidth > segmentsElement.clientWidth;
+        this.hasOverflow = isScrollable;
         const isAtStart = segmentsElement.scrollLeft === 0;
         const isAtEnd = segmentsElement.scrollLeft + segmentsElement.clientWidth >= segmentsElement.scrollWidth - 1;
         
@@ -327,6 +363,7 @@ const SegmentedControl = (exports.SegmentedControl = class SegmentedControl exte
         const { offsetHeight: height, offsetWidth: width, offsetLeft: left } = segmentElement;
         const newRect = segmentElement.getBoundingClientRect();
         const parentRect = segmentElement.parentElement.getBoundingClientRect();
+        const leftScrollArrowRect = this.leftScrollArrowElement?.getBoundingClientRect();
         if (width === 0 || height === 0) {
             console.warn("Segment element has zero width or height, cannot position thumb.");
             return;
@@ -336,7 +373,12 @@ const SegmentedControl = (exports.SegmentedControl = class SegmentedControl exte
         // Apply all style changes to the thumb element at once.
         this.thumbElement.style.height = `${newRect.height}px`;
         this.thumbElement.style.width = `${newRect.width}px`;
-        this.thumbElement.style.transform = `translate3d(${newRect.left - parentRect.left}px, 0, 0)`;
+        if (leftScrollArrowRect) {
+            this.thumbElement.style.transform = `translate3d(${newRect.left - parentRect.left + leftScrollArrowRect.width}px, 0, 0)`;
+        } else {
+            this.thumbElement.style.transform = `translate3d(${newRect.left - parentRect.left}px, 0, 0)`;
+        }
+        // this.thumbElement.style.transform = `translate3d(${newRect.left - parentRect.left}px, 0, 0)`;
     }
 
     /**

@@ -8,7 +8,8 @@
                     "values": {
                         "_selectedOption": {"<-": "@optionsController.selection.0"},
                         "element": {"#": "SegmentedControl"},
-                        "thumbElement": {"#": "thumb"}
+                        "thumbElement": {"#": "thumb"},
+                        "leftScrollArrowElement": {"#": "scrollLeft"}
                     }
                 },
                 "optionsController": {
@@ -36,6 +37,35 @@
                 },
                 ":segment": {
                     "alias": "@segments:iteration"
+                },
+                "scrollLeft": {
+                    "prototype": "ui/button.mod",
+                    "values": {
+                        "element": {"#": "scrollLeft"},
+                        "classList.has('mod--hidden')": {"<-": "!@owner.hasOverflow"},
+                        "visual": "../assets/chevron-left.svg"
+                    },
+                    "listeners": [
+                        {
+                            "type": "action",
+                            "listener": { "@": "owner" }
+                        }
+                    ]
+
+                },
+                "scrollRight": {
+                    "prototype": "ui/button.mod",
+                    "values": {
+                        "element": {"#": "scrollRight"},
+                        "classList.has('mod--hidden')": {"<-": "!@owner.hasOverflow"}, 
+                        "visual": "../assets/chevron-right.svg"
+                    },
+                    "listeners": [
+                        {
+                            "type": "action",
+                            "listener": { "@": "owner" }
+                        }
+                    ]
                 }
             }
         </script>
@@ -44,11 +74,13 @@
         <div data-mod-id="SegmentedControl" class="ModSegmentedControl">
             <div class="ModSegmentedControl-container">
                 <div class="ModSegmentedControl-thumb" data-mod-id="thumb"></div>
+                <button class="ModSegmentedControl-scroll-button" data-mod-id="scrollLeft"></button>
                 <div class="ModSegmentedControl-segments" data-mod-id="segments">
                     <div class="ModSegmentedControl-segment" data-mod-id="segment">
                         <div data-param="*"></div>
                     </div>
                 </div>
+                <button class="ModSegmentedControl-scroll-button" data-mod-id="scrollRight"></button>
             </div>
         </div>
     </body>
