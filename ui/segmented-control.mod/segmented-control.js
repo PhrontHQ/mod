@@ -19,6 +19,10 @@ const SegmentedControl = (exports.SegmentedControl = class SegmentedControl exte
             // Controls whether animations should be enabled
             _shouldEnableAnimation: { value: false },
             _isChangingSelection: { value: false },
+            // Store the previously selected segment element
+            _previouslySelectedSegmentElement: { value: null },
+
+            _finishedInitialDraw: { value: false },
             /**
              * The path to the value within each option object.
              * If options are simple values, use 'this'.
@@ -30,6 +34,12 @@ const SegmentedControl = (exports.SegmentedControl = class SegmentedControl exte
              * @type {*}
              */
             selection: { value: null },
+
+            /**
+             * Whether the segments have horizontal scrollable overflow.
+             * @type {boolean}
+             */
+            hasOverflow: { value: false },
 
             /**
              * The disabled state of the segmented control
@@ -82,10 +92,86 @@ const SegmentedControl = (exports.SegmentedControl = class SegmentedControl exte
             },
         });
         this.element?.classList.remove("mod--readyForAnimation");
+        
+        // Add scroll listener to detect overflow and show/hide fade
+        const segmentsElement = this.element.querySelector(".ModSegmentedControl-segments");
+        if (segmentsElement) {
+            this._handleSegmentsScroll = this._handleSegmentsScroll.bind(this);
+            segmentsElement.addEventListener("scroll", this._handleSegmentsScroll);
+            const view = this.element.ownerDocument.defaultView;
+            this._segmentsResizeObserver = new view.ResizeObserver(this._handleSegmentsScroll);
+            this._segmentsResizeObserver.observe(segmentsElement);
+            this._segmentsMutationObserver = new view.MutationObserver(this._handleSegmentsScroll);
+            this._segmentsMutationObserver.observe(segmentsElement, {
+                childList: true,
+                characterData: true,
+                subtree: true,
+            });
+            // Check initial scroll state
+            this._handleSegmentsScroll();
+        }
     }
+    
     exitDocument() {
         this.removePathChangeListener("_selectedOption", this);
         this._cancelHandleOptionsChange?.();
+        
+        // Remove scroll listener
+        const segmentsElement = this.element.querySelector(".ModSegmentedControl-segments");
+        if (segmentsElement && this._handleSegmentsScroll) {
+            segmentsElement.removeEventListener("scroll", this._handleSegmentsScroll);
+        }
+        this._segmentsResizeObserver?.disconnect();
+        this._segmentsMutationObserver?.disconnect();
+    }
+
+    didDraw() {
+        this._handleSegmentsScroll();
+    }
+
+    handleScrollLeftAction(event){
+        const segmentsElement = this.element.querySelector(".ModSegmentedControl-segments");
+        if (segmentsElement) {
+            segmentsElement.scrollBy({ left: -segmentsElement.clientWidth, behavior: "smooth" });
+        }
+    }
+
+    handleScrollRightAction(event){
+        const segmentsElement = this.element.querySelector(".ModSegmentedControl-segments");
+        if (segmentsElement) {
+            segmentsElement.scrollBy({ left: segmentsElement.clientWidth, behavior: "smooth" });
+        }
+    }
+
+    _handleSegmentsScroll() {
+        const segmentsElement = this.element.querySelector(".ModSegmentedControl-segments");
+        if (!segmentsElement) return;
+        
+        const isScrollable = segmentsElement.scrollWidth > segmentsElement.clientWidth;
+        this.hasOverflow = isScrollable;
+        const isAtStart = segmentsElement.scrollLeft === 0;
+        const isAtEnd = segmentsElement.scrollLeft + segmentsElement.clientWidth >= segmentsElement.scrollWidth - 1;
+        
+        // Show mask if scrollable and not at start or not at end
+        if (isScrollable && !isAtStart && !isAtEnd) {
+            // Show both fades
+            segmentsElement.classList.add("mod--scrollable-both");
+            segmentsElement.classList.remove("mod--scrollable-end");
+            segmentsElement.classList.remove("mod--scrollable-start");
+        } else if (isScrollable && isAtStart && !isAtEnd) {
+            // Show only right fade
+            segmentsElement.classList.add("mod--scrollable-end");
+            segmentsElement.classList.remove("mod--scrollable-both");
+            segmentsElement.classList.remove("mod--scrollable-start");
+        } else if (isScrollable && !isAtStart && isAtEnd) {
+            // Show only left fade
+            segmentsElement.classList.add("mod--scrollable-start");
+            segmentsElement.classList.remove("mod--scrollable-both");
+            segmentsElement.classList.remove("mod--scrollable-end");
+        } else {
+            // No fade needed
+            segmentsElement.classList.remove("mod--scrollable-both", "mod--scrollable-start", "mod--scrollable-end");
+        }
     }
 
     handleChange(event) {
@@ -120,7 +206,7 @@ const SegmentedControl = (exports.SegmentedControl = class SegmentedControl exte
         this.element?.classList.add("mod--readyForAnimation");
         this._readyForAnimation = true;
         // Listen for transition end to disable animations
-        this.thumbElement?.addEventListener("transitionend", this.handleTransitionEnd, { once: true });
+        this.thumbElement.addEventListener("transitionend", this.handleTransitionEnd, { once: true });
         this.needsDraw = true;
     }
 
@@ -132,6 +218,14 @@ const SegmentedControl = (exports.SegmentedControl = class SegmentedControl exte
         const segmentsElement = event.target;
         segmentsElement.removeEventListener("firstDraw", this.handleSegmentsFirstDraw, false);
         this.needsDraw = true;
+        // if(this.selection){
+        //      const { segments = {} } = this.templateObjects ?? {};
+        //     const { selectedIterations = [] } = segments ?? {};
+        //     const [selectedIteration] = selectedIterations;
+        //     const segmentElement = selectedIteration.firstElement;
+        //     this._moveThumbToSegment(segmentElement);
+        //     segmentElement.classList.add("mod--active");
+        // }
     };
 
     draw() {
@@ -146,11 +240,17 @@ const SegmentedControl = (exports.SegmentedControl = class SegmentedControl exte
 
             if (selectedIteration) {
                 const segmentElement = selectedIteration.firstElement;
-                this._moveThumbToSegment(segmentElement);
-                this.thumbElement.style.display = "block";
+                // this._moveThumbToSegment(segmentElement);
+                this._animateThumbToSelection(segmentElement);
+                if (!this._finishedInitialDraw) {
+                    this._moveThumbToSegment(segmentElement);
+                     segmentElement.classList.add("mod--active");
+                    this._finishedInitialDraw = true;
+                }
             } else {
                 // If no segment is selected, hide the thumb
-                this.thumbElement.style.display = "none";
+                this.thumbElement.style.opacity = "0";
+                this._previouslySelectedSegmentElement = null;
             }
         } else {
             // Wait for the inner repetition segments to be drawn, before moving the thumb
@@ -159,15 +259,96 @@ const SegmentedControl = (exports.SegmentedControl = class SegmentedControl exte
     }
 
     /**
-     * Handles the end of thumb transition animations
+     * Animates the thumb through a sequence of steps when selection changes
+     * @private
+     * @param {HTMLElement} newSegmentElement - The DOM element of the newly selected segment
      */
-    handleTransitionEnd = (_event) => {
-        if (this._isChangingSelection) {
-            this.element?.classList.remove("mod--readyForAnimation");
-            this._readyForAnimation = false;
-            this._isChangingSelection = false;
+    _animateThumbToSelection(newSegmentElement) {
+        if (!newSegmentElement || !this.thumbElement) return;
+
+        if (this._isChangingSelection && this._previouslySelectedSegmentElement) {
+            // Sequence: invisible → position at old → visible → remove old highlight → slide → add new highlight → invisible
+            this._executeSelectionAnimationSequence(newSegmentElement);
+        } else {
+            this._previouslySelectedSegmentElement = newSegmentElement;
         }
-    };
+    }
+
+    /**
+     * Executes the animation sequence for selection change
+     * @private
+     * @param {HTMLElement} newSegmentElement - The newly selected segment
+     */
+    _executeSelectionAnimationSequence(newSegmentElement) {
+        const oldSegmentElement = this._previouslySelectedSegmentElement;
+        // if (!oldSegmentElement) return;
+        // Step 1: Make thumb invisible (already invisible on initial state)
+        this.thumbElement.style.opacity = "0";
+        this.thumbElement.classList.remove("mod--animating");
+
+        requestAnimationFrame(() => {
+            // Step 2: Move thumb to old selection position (invisible)
+            this._moveThumbToSegment(oldSegmentElement);
+
+            requestAnimationFrame(() => {
+                // Step 3: Make thumb visible
+                this.thumbElement.style.opacity = "1";
+
+                requestAnimationFrame(() => {
+                    // Step 4: Remove highlighting from old selection
+                    oldSegmentElement.classList.remove("mod--active");
+
+                    requestAnimationFrame(() => {
+                        // Step 5: Enable transition FIRST by adding class
+                        this.thumbElement.classList.add("mod--animating");
+
+                        requestAnimationFrame(() => {
+                            // Step 5b: NOW move thumb to new selection (this will be transitioned)
+                            this._moveThumbToSegment(newSegmentElement);
+
+                            // Step 6 & 7: Add highlighting to new selection (happens during animation)
+
+                            // Track if we've already cleaned up to avoid double execution
+                            let hasCompletedAnimation = false;
+
+                            const handleAnimationEnd = (event) => {
+                                if (!hasCompletedAnimation) {
+                                    hasCompletedAnimation = true;
+                                    cleanup();
+                                }
+                            };
+
+                            const cleanup = () => {
+                                // newSegmentElement.addEventListener("transitionend", handleSegmentTransitionEnd);
+                                // Add the active class FIRST, synchronously
+                                newSegmentElement.classList.add("mod--active");
+                                this._completeThumbAnimation();
+                                this.thumbElement.removeEventListener("animationend", handleAnimationEnd);                                
+                            };
+
+                            // Listen for animation end
+                            this.thumbElement.addEventListener("animationend", handleAnimationEnd);
+                        });
+                    });
+                });
+            });
+        });
+
+        this._previouslySelectedSegmentElement = newSegmentElement;
+    }
+
+    /**
+     * Completes the thumb animation by hiding it and cleaning up state
+     * @private
+     */
+    _completeThumbAnimation() {
+        // Step 8: Make thumb invisible
+        this.thumbElement.style.opacity = "0";
+        this.thumbElement.classList.remove("mod--animating");
+        this.element?.classList.remove("mod--readyForAnimation");
+        this._readyForAnimation = false;
+        this._isChangingSelection = false;
+    }
 
     /**
      * Moves the thumb element to match the position and size of the selected segment
@@ -179,8 +360,12 @@ const SegmentedControl = (exports.SegmentedControl = class SegmentedControl exte
 
         // 1. --- BATCH READS ---
         // Read all required properties from the DOM at once.
-        const { offsetHeight: height, offsetWidth: width, offsetLeft: left } = segmentElement;
-
+        const { offsetHeight: height, offsetWidth: width } = segmentElement;
+        const newRect = segmentElement.getBoundingClientRect();
+        const container = this.thumbElement.parentElement;
+        const containerRect = container.getBoundingClientRect();
+        const thumbLeft = parseFloat(getComputedStyle(this.thumbElement).left);
+        const x = newRect.left - containerRect.left - container.clientLeft - thumbLeft;
         if (width === 0 || height === 0) {
             console.warn("Segment element has zero width or height, cannot position thumb.");
             return;
@@ -188,9 +373,9 @@ const SegmentedControl = (exports.SegmentedControl = class SegmentedControl exte
 
         // 2. --- BATCH WRITES ---
         // Apply all style changes to the thumb element at once.
-        this.thumbElement.style.height = `${height}px`;
-        this.thumbElement.style.width = `${width}px`;
-        this.thumbElement.style.transform = `translate3d(${left}px, 0, 0)`;
+        this.thumbElement.style.height = `${newRect.height}px`;
+        this.thumbElement.style.width = `${newRect.width}px`;
+        this.thumbElement.style.transform = `translate3d(${x}px, 0, 0)`;
     }
 
     /**
