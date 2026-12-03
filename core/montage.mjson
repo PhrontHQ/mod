@@ -4,7 +4,9 @@
         "values": {
             "name": "Montage",
             "propertyDescriptors": [
-                {"@": "identifier"}
+                {"@": "identifier"},
+                {"@": "uniqueId"},
+                {"@": "objectDescriptor"}
             ],
             "objectDescriptorModule": {
                 "%": "./montage.mjson"
@@ -28,5 +30,29 @@
             "valueType": "string",
             "isSerializable": true
         }
+    },
+
+    "uniqueId": {
+        "prototype": "../../core/meta/property-descriptor",
+        "values": {
+            "name": "uniqueId",
+            "valueType": "string",
+            "isSerializable": true
+        }
+    },
+
+    "ModuleObjectDescriptor": {
+        "object": "core/meta/module-object-descriptor.mjson"
+    },
+
+    "objectDescriptor": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "objectDescriptor",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {"@": "ModuleObjectDescriptor"}
+        }
     }
+
 }

@@ -86,12 +86,10 @@ var wrapPropertyGetter = function (key, storageKey) {
     
         id: {
             get: function() {
-                return this._id || (this._id = uuid.generate());
+                return this.uniqueId;
             },
             set:  function(value) {
-                if(value !== this._id) {
-                    this._id = value;
-                }
+                this.uniqueId = value;
             }
         },
     
