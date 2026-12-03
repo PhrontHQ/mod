@@ -43,7 +43,7 @@
                     "values": {
                         "element": {"#": "scrollLeft"},
                         "classList.has('mod--hidden')": {"<-": "!@owner.hasOverflow"},
-                        "visual": "../assets/chevron-left.svg"
+                        "visual": {"<-": "@owner.scrollLeftVisual"}
                     },
                     "listeners": [
                         {
@@ -58,7 +58,7 @@
                     "values": {
                         "element": {"#": "scrollRight"},
                         "classList.has('mod--hidden')": {"<-": "!@owner.hasOverflow"}, 
-                        "visual": "../assets/chevron-right.svg"
+                        "visual": {"<-": "@owner.scrollRightVisual"}
                     },
                     "listeners": [
                         {
