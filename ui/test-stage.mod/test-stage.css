@@ -15,6 +15,16 @@
             > .ModTestStage-controlCenterTitle {
                 color: var(--visual-style-text-fill);
             }
+            > .ModTestStage-controlSelector {
+                appearance: none;
+                border: none;
+                background: transparent url("./assets/vector.svg") no-repeat right center;;
+                color: var(--visual-style-text-fill);
+                font-size: 24px;
+                font-weight: 700;
+                width: 80px;
+                margin-top:8px;
+            }
         }
     }
 

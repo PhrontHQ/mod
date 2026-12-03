@@ -51,7 +51,17 @@
                 "controlCenterSelector": {
                     "prototype": "ui/select.mod",
                     "values": {
-                        "element": {"#": "controlCenterSelector"}
+                        "element": {"#": "controlCenterSelector"},
+                        "textPropertyPath": "label",
+                        "contentController": {"@": "controlCenterSelectorController"}
+                    }
+                },
+                "controlCenterSelectorController": {
+                    "prototype": "core/range-controller",
+                    "values": {
+                        "content": {"<-": "@owner.controlCenterOptions"},
+                        "avoidsEmptySelection": true,
+                        "allowsMultipleSelection": true
                     }
                 }
             }
@@ -62,7 +72,9 @@
             <div class="ModTestStage-headerSection">
                 <div class="ModTestStage-columnBlock">
                     <div data-mod-id="controlCenterTitle" class="ModTestStage-controlCenterTitle"></div>
-                    <div data-mod-id="controlCenterSelector" class="ModTestStage-controlSelector"></div>
+                    <select data-mod-id="controlCenterSelector" class="ModTestStage-controlSelector">
+                        <!-- <div data-mod-id="controlCenterSelectorVisual" class="ModTestStage-controlCenterSelectorChevron"> -->
+                    </select>
                 </div>
                 <div class="ModTestStage-areaSubareaContainer">
                     <div class="ModTestStage-columnBlock">
