@@ -102,7 +102,7 @@
             "cardinality": -1,
             "inversePropertyName": "type",
             "valueDescriptor": {"@": "root"},
-            "description": "All instances of that class that have the same type and that are not used as type, meaning the value of their property 'isType' is false"
+            "description": "all instances whose type is this instance, prototypes and operational instances alike."
         }
     },
 
