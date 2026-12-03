@@ -6,7 +6,52 @@
             {
                 "owner": {
                     "values": {
-                        "element": {"#": "owner"}
+                        "element": {"#": "owner"},
+                        "visualStyle": {"@": "visualStyle"}
+                    }
+                },
+                "pillarSelector": {
+                    "prototype": "ui/segmented-control.mod",
+                    "values": {
+                        "element": {"#": "pillarSelector"},
+                        "options": {"<-": "@owner.pillarOptions"}
+                    }
+                },
+                "pillarSegment": {
+                    "prototype": "ui/labeled-visual.mod",
+                    "values": {
+                        "element": {"#": "pillarSegment"},
+                        "visual": {"<-": "@pillarSelector:segment.object.visual"},
+                        "label": {"<-": "@pillarSelector:segment.object.label"}
+                    }
+                },
+                "visualStyle": {
+                    "prototype": "ui/visual-style.mod",
+                    "values": {
+                        "textFill": "#FFFFFF",
+                        "controlHoverFill": "#FFFFFF0D"
+                    }
+                },
+                "pillarControls": {
+                    "prototype": "ui/button.mod",
+                    "values": {
+                        "element": {"#": "pillarControls"},
+                        "label": "Pillar Controls",
+                        "visual": "../assets/filter.svg",
+                        "visualPosition": "start"
+                    }
+                },
+                "controlCenterTitle": {
+                    "prototype": "ui/text.mod",
+                    "values": {
+                        "element": {"#": "controlCenterTitle"},
+                        "value": "Control Center"
+                    }
+                },
+                "controlCenterSelector": {
+                    "prototype": "ui/select.mod",
+                    "values": {
+                        "element": {"#": "controlCenterSelector"}
                     }
                 }
             }
@@ -14,7 +59,30 @@
     </head>
     <body>
         <div data-mod-id="owner" class="ModTestStage">
-            
+            <div class="ModTestStage-headerSection">
+                <div class="ModTestStage-columnBlock">
+                    <div data-mod-id="controlCenterTitle" class="ModTestStage-controlCenterTitle"></div>
+                    <div data-mod-id="controlCenterSelector" class="ModTestStage-controlSelector"></div>
+                </div>
+                <div class="ModTestStage-areaSubareaContainer">
+                    <div class="ModTestStage-columnBlock">
+
+                    </div>
+                    <div class="ModTestStage-columnBlock">
+
+                    </div>
+                </div>
+            </div>
+            <div class="ModTestStage-section">
+
+            </div>
+            <div class="ModTestStage-section ModTestStage-rowSection">
+                <div data-mod-id="pillarSelector" class="ModTestStage-pillarSelector">
+                    <div data-mod-id="pillarSegment" class="ModTestStage-pillarSegment">
+                    </div>
+                </div>
+                <div data-mod-id="pillarControls" class="ModTestStage-pillarControls"></div>
+            </div>
         </div>
     </body>
 </html>
