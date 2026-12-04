@@ -1,6 +1,6 @@
 {
     "root": {
-        "prototype": "core/meta/validation-rule.mjson",
+        "prototype": "./meta/module-object-descriptor",
         "values": {
             "name": "ExpressionValidationRule",
             "customPrototype": false,
