@@ -1,0 +1,469 @@
+{
+    "root": {
+        "prototype": "core/meta/module-object-descriptor",
+        "values": {
+            "name": "PerformanceIndicator",
+            "description": "An abstract performance indicator definition, e.g. Lost Time Case Rate: what is measured, in which units, from which variables, how its value is calculated, and its default performance target, success criteria and warning criteria. Calculation patterns (e.g. 'Ratio of sums') are performance indicators used as types: an indicator inherits its type's formula, and its variableMapping maps its own variables to the type's. A party tracks it through a PartyPerformanceIndicator; its values for one party and time range are PartyPerformanceIndicatorMeasurements.",
+            "propertyDescriptors": [
+                {
+                    "@": "identifier"
+                },
+                {
+                    "@": "name"
+                },
+                {
+                    "@": "type"
+                },
+                {
+                    "@": "typeInstances"
+                },
+                {
+                    "@": "quantityType"
+                },
+                {
+                    "@": "ownSupportedUnits"
+                },
+                {
+                    "@": "supportedUnits"
+                },
+                {
+                    "@": "ownVariables"
+                },
+                {
+                    "@": "variables"
+                },
+                {
+                    "@": "formula"
+                },
+                {
+                    "@": "variableMapping"
+                },
+                {
+                    "@": "performanceTarget"
+                },
+                {
+                    "@": "successCriteria"
+                },
+                {
+                    "@": "warningCriteria"
+                },
+                {
+                    "@": "partyPerformanceIndicators"
+                },
+                {
+                    "@": "measurements"
+                }
+            ],
+            "validationRules": [
+                {
+                    "@": "formulaParsesRule"
+                },
+                {
+                    "@": "variableMappingParsesRule"
+                },
+                {
+                    "@": "variableMappingCompleteRule"
+                },
+                {
+                    "@": "variableMappingCompatibleQuantitiesRule"
+                },
+                {
+                    "@": "supportedUnitsAllowedRule"
+                },
+                {
+                    "@": "variableIdentifiersUniqueRule"
+                },
+                {
+                    "@": "performanceTargetAllowedRule"
+                },
+                {
+                    "@": "warningCriteriaNeedsSuccessCriteriaRule"
+                }
+            ],
+            "objectDescriptorModule": {
+                "%": "./performance-indicator.mjson"
+            },
+            "exportName": "PerformanceIndicator",
+            "module": {
+                "%": "./performance-indicator"
+            },
+            "object": {
+                "@": "PerformanceIndicatorPrototype"
+            },
+            "parent": {
+                "@": "DataObjectDescriptor"
+            }
+        }
+    },
+    "PerformanceIndicatorPrototype": {
+        "object": "./performance-indicator"
+    },
+    "DataObjectDescriptor": {
+        "object": "data/model/data-object.mjson"
+    },
+    "QuantityDescriptor": {
+        "object": "./quantity.mjson"
+    },
+    "UnitDescriptor": {
+        "object": "./unit.mjson"
+    },
+    "CriteriaDescriptor": {
+        "object": "core/criteria.mjson"
+    },
+    "PerformanceIndicatorVariableDescriptor": {
+        "object": "./performance-indicator-variable.mjson"
+    },
+    "PartyPerformanceIndicatorDescriptor": {
+        "object": "./party/party-performance-indicator.mjson"
+    },
+    "PartyPerformanceIndicatorMeasurementDescriptor": {
+        "object": "./party/party-performance-indicator-measurement.mjson"
+    },
+    "identifier": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "identifier",
+            "valueType": "string",
+            "isSearchable": true,
+            "description": "Stable, code-friendly name, e.g. 'lostTimeCaseRate'."
+        }
+    },
+    "name": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "name",
+            "valueType": "string",
+            "isLocalizable": true,
+            "isSearchable": true,
+            "cardinality": 1,
+            "description": "User-facing name, e.g. 'Lost Time Case Rate'."
+        }
+    },
+    "type": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "type",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "root"
+            },
+            "inversePropertyName": "typeInstances",
+            "description": "The pattern this indicator is an instance of, e.g. 'Ratio of sums'. Properties not held by the indicator fall back to its type."
+        }
+    },
+    "typeInstances": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "typeInstances",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "root"
+            },
+            "inversePropertyName": "type"
+        }
+    },
+    "quantityType": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "quantityType",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "QuantityDescriptor"
+            },
+            "description": "The quantity type of the result (a Quantity prototype), e.g. a rate of cases per hours worked. Reading it returns this indicator's value, else its type's."
+        }
+    },
+    "ownSupportedUnits": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "ownSupportedUnits",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "UnitDescriptor"
+            },
+            "description": "Units the result can be displayed and entered in, e.g. per 200,000 h (OSHA), per 1,000,000 h. Must be among the quantity type's possible units."
+        }
+    },
+    "supportedUnits": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "supportedUnits",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "UnitDescriptor"
+            },
+            "isSerializable": false,
+            "readOnly": true,
+            "description": "Derived: ownSupportedUnits, falling back along the type chain, then to the quantity type's possible units."
+        }
+    },
+    "ownVariables": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "ownVariables",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "PerformanceIndicatorVariableDescriptor"
+            },
+            "inversePropertyName": "performanceIndicator",
+            "description": "Variables this indicator declares, in its own vocabulary (lostTimeCases, hoursWorked)."
+        }
+    },
+    "variables": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "variables",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "PerformanceIndicatorVariableDescriptor"
+            },
+            "isSerializable": false,
+            "readOnly": true,
+            "description": "Derived: ownVariables merged with those of the type chain, keyed by identifier; the closest declaration wins."
+        }
+    },
+    "formula": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "formula",
+            "valueType": "string",
+            "description": "FRB expression evaluated with a parameters object ($), usually only on patterns, e.g. '$numerator.canonicalValue / $denominator.canonicalValue'. Its result is a number in the canonical unit of quantityType. Inherited from the type when unset. Reading it returns this indicator's value, else its type's."
+        }
+    },
+    "variableMapping": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "variableMapping",
+            "valueType": "object",
+            "description": "Stored as jsonb. Rules mapping this indicator's variables to its type's, e.g. {\"numerator\": {\"<-\": \"variableValues.lostTimeCases\"}}. Source: the measurement. Target: the parameters the formula is evaluated with. Evaluated on demand; not a binding. Not used when the indicator has its own formula."
+        }
+    },
+    "performanceTarget": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "performanceTarget",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "QuantityDescriptor"
+            },
+            "description": "Default performance target, of quantityType. Overridden by a PartyPerformanceIndicator's, then by a measurement's. Targets changing over time: open question K3. Reading it returns this indicator's value, else its type's."
+        }
+    },
+    "successCriteria": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "successCriteria",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "CriteriaDescriptor"
+            },
+            "description": "Default criteria meaning the performance target is reached, evaluated with performance and performanceTarget in canonical units, e.g. 'performance <= performanceTarget'. A PartyPerformanceIndicator can override it. Reading it returns this indicator's value, else its type's."
+        }
+    },
+    "warningCriteria": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "warningCriteria",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "CriteriaDescriptor"
+            },
+            "description": "Optional default criteria evaluated when the success criteria aren't met, e.g. 'performance <= performanceTarget * 1.1' (missed by less than 10%). What happens when they're met (a notification...) is a business workflow, outside this model. A PartyPerformanceIndicator can override them. Reading it returns this indicator's value, else its type's."
+        }
+    },
+    "partyPerformanceIndicators": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "partyPerformanceIndicators",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "PartyPerformanceIndicatorDescriptor"
+            },
+            "inversePropertyName": "performanceIndicator",
+            "description": "Every party for which this indicator is key."
+        }
+    },
+    "measurements": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "measurements",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "PartyPerformanceIndicatorMeasurementDescriptor"
+            },
+            "inversePropertyName": "performanceIndicator"
+        }
+    },
+    "formulaParsesRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "formulaParses",
+            "message": "The formula doesn't parse.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "formulaParsesCriteria"
+            }
+        }
+    },
+    "formulaParsesCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!formula || formulaSyntaxError == null"
+        }
+    },
+    "variableMappingParsesRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "variableMappingParses",
+            "message": "A variable mapping rule doesn't parse.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "variableMappingParsesCriteria"
+            }
+        }
+    },
+    "variableMappingParsesCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!variableMapping || variableMappingSyntaxErrors.length == 0"
+        }
+    },
+    "variableMappingCompleteRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "variableMappingComplete",
+            "message": "Every parameter of the type's formula must be mapped exactly once, from this indicator's own variables.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "variableMappingCompleteCriteria"
+            }
+        }
+    },
+    "variableMappingCompleteCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!variableMapping && !formula || missingVariableMappingParameters.length == 0 && unusedVariableMappingParameters.length == 0 && unknownMappedVariableIdentifiers.length == 0"
+        }
+    },
+    "variableMappingCompatibleQuantitiesRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "variableMappingCompatibleQuantities",
+            "message": "A variable mapping rule adds or subtracts variables of different quantity types.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "variableMappingCompatibleQuantitiesCriteria"
+            }
+        }
+    },
+    "variableMappingCompatibleQuantitiesCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!variableMapping || incompatibleVariableMappingParameters.length == 0"
+        }
+    },
+    "supportedUnitsAllowedRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "supportedUnitsAllowed",
+            "message": "A supported unit isn't one of the quantity type's possible units.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "supportedUnitsAllowedCriteria"
+            }
+        }
+    },
+    "supportedUnitsAllowedCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!ownSupportedUnits || unsupportedOwnUnits.length == 0"
+        }
+    },
+    "variableIdentifiersUniqueRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "variableIdentifiersUnique",
+            "message": "Two variables of this indicator have the same identifier.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "variableIdentifiersUniqueCriteria"
+            }
+        }
+    },
+    "variableIdentifiersUniqueCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!ownVariables || duplicateVariableIdentifiers.length == 0"
+        }
+    },
+    "performanceTargetAllowedRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "performanceTargetAllowed",
+            "message": "The performance target must be of the indicator's quantity type, in one of its supported units.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "performanceTargetAllowedCriteria"
+            }
+        }
+    },
+    "performanceTargetAllowedCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!_performanceTarget || performanceTarget.quantityType == quantityType && (supportedUnits.length == 0 || supportedUnits.has(performanceTarget.unit))"
+        }
+    },
+    "warningCriteriaNeedsSuccessCriteriaRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "warningCriteriaNeedsSuccessCriteria",
+            "message": "Warning criteria need success criteria.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "warningCriteriaNeedsSuccessCriteriaCriteria"
+            }
+        }
+    },
+    "warningCriteriaNeedsSuccessCriteriaCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!warningCriteria || successCriteria.defined()"
+        }
+    }
+}

@@ -84,6 +84,30 @@ exports.Party = class Party extends DataObject {
              */
             profiles: { value: undefined },
 
+            /**
+             * The party's board: the performance indicators it treats as key.
+             * @type {PartyPerformanceIndicator[]}
+             * @public
+             */
+            keyPerformanceIndicators: { value: undefined },
+
+            /**
+             * Measurements whose subject is this party.
+             * @type {PartyPerformanceIndicatorMeasurement[]}
+             * @public
+             */
+            performanceIndicatorMeasurements: { value: undefined },
+
         });
+    }
+
+    /**
+     * keyPerformanceIndicators sorted by `order` (fractional indexing strings).
+     * @type {PartyPerformanceIndicator[]}
+     */
+    get sortedKeyPerformanceIndicators() {
+        return (this.keyPerformanceIndicators || []).slice().sort((a, b) =>
+            a.order < b.order ? -1 : a.order > b.order ? 1 : 0
+        );
     }
 };

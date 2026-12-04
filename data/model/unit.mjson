@@ -3,19 +3,37 @@
         "prototype": "core/meta/module-object-descriptor",
         "values": {
             "name": "Unit",
+            "description": "A unit of measurement (VIM 1.9), with its composition in base quantity types and an exact conversion factor to the canonical unit of that composition.",
             "propertyDescriptors": [
-                {"@": "name"},
-                {"@": "dimension"}
+                {
+                    "@": "identifier"
+                },
+                {
+                    "@": "name"
+                },
+                {
+                    "@": "symbol"
+                },
+                {
+                    "@": "conversionFactor"
+                },
+                {
+                    "@": "composition"
+                }
             ],
             "objectDescriptorModule": {
-                "%":"./unit.mjson"
+                "%": "./unit.mjson"
             },
             "exportName": "Unit",
             "module": {
                 "%": "./unit"
             },
-            "object":{"@": "UnitPrototype"},
-            "parent":{"@": "DataObjectDescriptor"}
+            "object": {
+                "@": "UnitPrototype"
+            },
+            "parent": {
+                "@": "DataObjectDescriptor"
+            }
         }
     },
     "UnitPrototype": {
@@ -24,26 +42,55 @@
     "DataObjectDescriptor": {
         "object": "data/model/data-object.mjson"
     },
+    "UnitCompositionEntryDescriptor": {
+        "object": "./unit-composition-entry.mjson"
+    },
+    "identifier": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "identifier",
+            "valueType": "string",
+            "isSearchable": true,
+            "description": "Stable, code-friendly name, e.g. 'kilometerPerHour', so code can refer to seeded units."
+        }
+    },
     "name": {
         "prototype": "core/meta/property-descriptor",
         "values": {
-            "name": "value",
-            "valueType": "string"
+            "name": "name",
+            "valueType": "string",
+            "isLocalizable": true,
+            "cardinality": 1,
+            "description": "User-facing name, e.g. 'kilometer per hour'."
         }
     },
-    "PhysicalDimensionDescriptor": {
-        "object": "./physical-dimension.mjson"
-    },
-     "dimension": {
+    "symbol": {
         "prototype": "core/meta/property-descriptor",
         "values": {
-            "name": "dimension",
-            "cardinality": 1,
-            "valueType": "object",
-            "valueDescriptor": {"@": "PhysicalDimensionDescriptor"},
-            "inversePropertyName": "units",
-            "description": "Dimensions are physical quantities that can be measured / quantified: Length, Time, Mass, Temperature, Electric Current, Amount of Substance, Luminous Intensity, See https://www.me.psu.edu/cimbala/Learning/General/units.htm"
+            "name": "symbol",
+            "valueType": "string",
+            "description": "Short display form: %, km/h, USD."
+        }
+    },
+    "conversionFactor": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "conversionFactor",
+            "valueType": "string",
+            "description": "Exact factor to the canonical unit of the same composition, as a decimal string ('0.0254') or a ratio ('1000/3600'). '1' for canonical units. Unset for currencies: they have no fixed factor to each other."
+        }
+    },
+    "composition": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "composition",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "UnitCompositionEntryDescriptor"
+            },
+            "inversePropertyName": "unit",
+            "description": "Expression in base quantity types, mirroring quantity type compositions: km -> [{Length, 1}], km/h -> [{Length, 1}, {Time, -1}], % -> [{Count, 1}, {Count, -1}]."
         }
     }
-
 }

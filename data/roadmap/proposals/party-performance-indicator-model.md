@@ -35,6 +35,12 @@
 **Revision 6:**
 19. **No `effectiveX` left in batches 1–4 either.** Single values keep their plain name and fall back: `RelationshipRole`'s `participantCardinalityRange`, `isRanked`, `assignmentDescriptor`, `assigneeDescriptors` and `rules` to the role's type; `DisplayFormat`'s `decimalPlaces` and `impliesUnit` to its type; `Quantity`'s `composition` to its type; `Organization.identityProviders` to its parent. Merges are `ownX` / `x`: `Quantity`'s `ownPossibleUnits` / `possibleUnits`, `Party`'s `ownRelationshipRoles` / `relationshipRoles` (§ 6.12, § 7).
 
+**Revision 7:**
+20. **`DisplayFormat` is removed, and `PerformanceIndicator.displayFormat` with it.** Display is done by converters, attached where a value is shown (a binding, a data mapping), not by the model. A `QuantityToStringConverter` works out the display from the `Quantity` it's given (§ 3.10).
+21. **`calculatedPerformance` is stored in the unit performance is reported in:** the performance target's unit, else the indicator's first supported unit. Criteria still compare canonical values (§ 3.5, § 3.6).
+22. **The `providedPerformanceConsistent` rule is tabled.** Calculated and provided performance are expected to be mutually exclusive, and comparing them belongs outside the system that calculates (§ 6.9).
+23. **mod's `NumberConverter` is fixed and made locale-aware, and `Locale` gains `userLocales`** (§ 3.10).
+
 ---
 
 ## 1. Summary
@@ -91,11 +97,10 @@ Extends `DataObject`. In `mod/data/model`.
 | `performanceTarget` | yes | Default performance target, of `quantityType`. A `PartyPerformanceIndicator`'s overrides it, and a measurement's overrides both. |
 | `successCriteria` | yes | Default `Criteria` meaning the performance target is reached, evaluated with `performance` and `performanceTarget` in canonical units, e.g. `performance <= performanceTarget`. A `PartyPerformanceIndicator` can override it. |
 | `warningCriteria` | yes, optional | Default `Criteria` evaluated when the success criteria aren't met, e.g. `performance <= performanceTarget * 1.1` (missed by less than 10%). Only allowed when there are success criteria. A `PartyPerformanceIndicator` can override it. |
-| `displayFormat` | yes | How values are shown; unset means a default for the quantity type and unit |
 | `partyPerformanceIndicators` | inverse | Every party for which this indicator is key |
 | `measurements` | inverse | Its `PartyPerformanceIndicatorMeasurement`s |
 
-Naming convention: for collections merged along the `type` chain, `ownX` is what an object declares itself and `x` is the merge (`ownVariables` / `variables`). A single value has one name: reading `quantityType`, `formula`, `performanceTarget`, `successCriteria`, `warningCriteria` or `displayFormat` returns the indicator's own value (`_x`), else its type's (§ 6.12).
+Naming convention: for collections merged along the `type` chain, `ownX` is what an object declares itself and `x` is the merge (`ownVariables` / `variables`). A single value has one name: reading `quantityType`, `formula`, `performanceTarget`, `successCriteria` or `warningCriteria` returns the indicator's own value (`_x`), else its type's (§ 6.12).
 
 ### 3.2 `PerformanceIndicatorVariable`
 
@@ -201,7 +206,7 @@ Extends `DataObject`. In `mod/data/model/party`. Replaces proposal 5's `Performa
 | `measuredTimeRange` | yes | The time range measured, e.g. June 2026: from 1 June 2026, up to but not including 1 July 2026 (a `Range` of dates) |
 | `partyPerformanceIndicator` | derived | The subject's `PartyPerformanceIndicator` for this indicator, if the subject lists it: `subject.keyPerformanceIndicators.filter{performanceIndicator == ^performanceIndicator}.one()` |
 | `variableValues` | yes (`jsonb`) | One `Quantity` per variable, keyed by variable `identifier`. Entered values for variables without an expression, and a **snapshot** of the values used for variables with one (§ 3.7). |
-| `calculatedPerformance` | yes (embedded `Quantity` columns) | Result computed by the Control Center, in the canonical unit of the indicator's quantity type |
+| `calculatedPerformance` | yes (embedded `Quantity` columns) | Result computed by the Control Center, in the unit performance is reported in: the performance target's unit, else the indicator's first supported unit (§ 3.6) |
 | `providedPerformance` | yes (embedded `Quantity` columns) | Result calculated outside the Control Center, entered by a user or imported. Never modified by a recalculation. |
 | `performance` | derived | `providedPerformance` if set, else `calculatedPerformance`. **Provisional** (§ 6.1), kept in one getter so it can change in one place. |
 | `performanceTarget` | yes (embedded `Quantity` columns) | Performance target for this measured time range. Reading it returns this value, else the `PartyPerformanceIndicator`'s, else the indicator's |
@@ -222,10 +227,10 @@ Example:
 | `subject` | Team A |
 | `measuredTimeRange` | June 2026 |
 | `variableValues` | `lostTimeCases`: 2 cases; `hoursWorked`: 400,000 h |
-| `calculatedPerformance` | 2 ÷ (400,000 × 3,600 s) ≈ 1.39 × 10⁻⁹ cases/s, displayed as 1.0 per 200,000 h |
+| `calculatedPerformance` | 1.0 per 200,000 h: the formula gives 2 ÷ (400,000 × 3,600 s) ≈ 1.39 × 10⁻⁹ cases/s, converted to the target's unit |
 | `providedPerformance` | — (none provided) |
 
-**Display units carry the scaling factor.** The formula's result is in the canonical unit (cases per second), and the scaling factor of OSHA rates is a **display unit**, not part of the formula:
+**Reporting units carry the scaling factor.** The formula's result is in the canonical unit (cases per second), then converted to the reporting unit. The scaling factor of OSHA rates is a **unit**, not part of the formula:
 - *per 200,000 h* has the conversion factor `1/720000000`, since 200,000 h is 720,000,000 s;
 - *per 1,000,000 h* has `1/3600000000`.
 
@@ -237,9 +242,9 @@ Implemented by `calculate()`:
 
 1. **Resolve variables** (`resolveVariableValues()`): for each variable with a `valueExpression`, evaluate it with the measurement as source. For variables without one, keep the entered values. Store the results in `variableValues`.
 2. **Map** (`parameters()`): evaluate the indicator's `variableMapping` with the measurement as source, producing the parameters object. Without a mapping, `variableValues` are the parameters.
-3. **Evaluate:** evaluate the formula (the indicator's own, or inherited from its type) with those parameters. A number becomes a `Quantity` of the indicator's quantity type, in its canonical unit. Anything else, such as a division by zero or a missing input, leaves `calculatedPerformance` unset.
+3. **Evaluate:** evaluate the formula (the indicator's own, or inherited from its type) with those parameters. A number becomes a `Quantity` of the indicator's quantity type, in its canonical unit, then converted to the reporting unit: the performance target's unit if there's a target, else the indicator's first supported unit. A `QuantityToStringConverter` can then show it as is. Anything else, such as a division by zero or a missing input, leaves `calculatedPerformance` unset.
 4. **Store:** write `calculatedPerformance`, then evaluate the success and warning criteria (`evaluateCriteria()`) and store `isSuccessCriteriaMet` and `isWarningCriteriaMet`. Target and criteria are looked up as in § 3.4. Criteria can read their inputs as `performance` and `performanceTarget`, or `$performance` and `$performanceTarget`.
-5. **Check:** when the measurement is saved, the validation rules run, including the consistency warning (§ 3.8).
+5. **Check:** when the measurement is saved, the validation rules run (§ 3.8).
 
 ### 3.7 Recalculation
 
@@ -272,7 +277,6 @@ Every rule is an `ExpressionValidationRule` declared in the class's `.mjson`, wi
 | | `providedPerformanceAllowed` | `providedPerformance` is of the indicator's quantity type, in a supported unit | error |
 | | `performanceTargetAllowed` | `performanceTarget` likewise | error |
 | | `variableValuesAllowed` | `!variableValues \|\| invalidVariableValueIdentifiers.length == 0` | error |
-| | `providedPerformanceConsistent` | `!providedPerformance \|\| !calculatedPerformance \|\| isProvidedPerformanceConsistent`: the two agree at the indicator's displayed precision (2 decimals if no display format), so an external 1.0 isn't flagged against our 0.998 | warning |
 
 The syntax-tree helpers the derived properties use are in `performance-indicator-expressions.js`.
 
@@ -294,6 +298,38 @@ The rules expect the related objects (the indicator, its type, its variables) to
 - **Indexes:** on (`subject`, `measuredTimeRange`) and on (`performanceIndicator`, `isSuccessCriteriaMet`).
 
 ---
+
+### 3.10 Displaying and entering quantities *(new in revision 7)*
+
+A model object doesn't pick how it's shown. As everywhere in mod, a **converter** is attached where a value is displayed or entered: a binding (`"<-": "@measurement.performance"` with a `converter`), or a data mapping. A board repeating over a party's KPIs uses one converter for every row, because the converter works out the display from the `Quantity` it's given.
+
+**`QuantityToStringConverter`** (mod, `data/converter`) composes a `NumberConverter`, for the number, and a `UnitToStringConverter`, for units `Intl` doesn't know. Both are created by default and can be adjusted, e.g. `numberConverter.decimals`.
+
+| Case | `convert()` |
+| --- | --- |
+| Currency: a unit with no conversion factor and an ISO 4217 symbol (USD) | `Intl`'s currency format, with the currency's usual number of decimals |
+| Units `Intl` formats (percent, hour, kilometer-per-hour…) | `Intl` places and names the unit. `%` is formatted as `Intl`'s `percent` unit, not `style: "percent"`, which would multiply by 100. |
+| Other units (JPH, working days…) | The number and the unit's symbol, placed the way the locale places "kg": `formatToParts` of 3 kg gives the order and the separator, so they match the units `Intl` formats on the same screen, whatever the engine's CLDR version |
+| Types with whole-number values (Count) | No decimals, unless `numberConverter.decimals` is set |
+
+- **The quantity's own unit is shown**, or the converter's `unit` if set. "PERCENTAGE" in the KPI inventory means the value is in Ratio's `%` unit; "WHOLE" is Count's whole-number values.
+- **Which `Intl` unit a Unit matches:** its optional `intlUnitIdentifier`, else its `identifier` in kebab case (`kilometerPerHour` → `kilometer-per-hour`) if `Intl` supports it, and `percent` for `%`.
+- **`revert()`** reads a number and, optionally, a unit, by symbol, name, or the way `Intl` writes it in the locale: "3 h" gives 3 hours, and "3" gives 3 in the converter's `unit`. The units it recognizes are `unit`, the possible units of `quantityType`, and `unitToStringConverter.units`. Without a unit in the text and no `unit` set, it throws. Empty text gives `null`.
+
+**`NumberConverter`** (mod, `core/converter`) is fixed and made locale-aware:
+- `decimals: 0` gives whole numbers. It used to give 2, because of `this.decimals || 2`.
+- Numbers are written for `locale`, through `Intl.NumberFormat`, not always with "," and ".". `decimals` is the maximum number of decimals, and `forceDecimals` also makes it the minimum.
+- `revert()` reads the locale's separators and digits, so "1,5" is 1.5 in German. It's strict: "12abc" throws. `allowFloat: false` refuses "1.9", where it used to read 1, and `allowNegative: false` is enforced.
+- `CurrencyConverter` is unchanged. It still appends a symbol (`$`) to the number, and moving it to ISO codes is a separate change.
+
+**Locale.** A converter's `locale` defaults to **`Locale.userLocale`**, read at each conversion, so it follows a change of user:
+- `Locale.userLocales` defaults to `[Locale.systemLocale]`. When the logged-in user's `UserIdentity` has a `locale`, it becomes that locale followed by the system's (`Locale.localesForUserIdentity`). It goes back to the default on logout. Changes are announced, and the array is kept and its content replaced, so range-change listeners keep working.
+- `Locale.userLocale` is its first entry.
+- **On a worker**, which is stateless and serves many users, converters are given the locale carried by each operation, never the global.
+- `Locale.systemLocale` now reads its numbering system from `resolvedOptions().numberingSystem`, where it read `.year`. `initWithIdentifier` now applies its options (calendar, numbering system…), which it used to ignore.
+- **Not applied yet:** `DataService.userLocales` should default to `Locale.userLocales`, so the localized strings it fetches follow the user too (§ 6.10).
+
+**Specs** follow `range-converter-spec.js` (Jasmine, run by `run.html` and `run-node.js`): `number-converter-spec.js`, `unit-to-string-converter-spec.js`, `quantity-to-string-converter-spec.js` and `core/locale-spec.js`. Every test sets its locale explicitly and runs in several locales (en-US, fr-FR, de-DE, ar-EG, tr-TR, ko-KR…). Expected strings are built with `Intl` inside the test, so they hold across CLDR versions. The tests for the default locale set `Locale.userLocales` and restore it afterwards. The existing `converter-spec.js` expects en-US output, so its number and currency converters are pinned to `locale = "en-US"`.
 
 ## 4. Worked example: LTCR
 
@@ -431,8 +467,9 @@ How subtypes are stored in PostgreSQL: one table, or one table per type.
 - **Combining quantities in a rule:** DART's numerator adds three counts. Whether FRB can call `Quantity.plus` (`a.plus(b)`), or the rule should produce a canonical number, is to be checked.
 - **Expressions:** the mapping and variable expressions in this document are indicative. They will be adjusted during implementation.
 
-### 6.9 Consistency tolerance
-The proposal is to compare `providedPerformance` and `calculatedPerformance` at the indicator's displayed precision. Should the precision be a property of the indicator, or of its supported units?
+### 6.9 Consistency tolerance *(tabled in revision 7)*
+- **Tabled.** Once the Control Center calculates an indicator, there's no reason for users to keep providing it, so `calculatedPerformance` and `providedPerformance` are expected to be mutually exclusive. Comparing them is a one-off validation phase, which belongs outside the system now calculating it, to keep a healthy separation. The `providedPerformanceConsistent` rule and `isProvidedPerformanceConsistent` are removed; a comment in the measurement class keeps the idea.
+- **The idea, if it's ever needed:** a relative tolerance, independent of display, comparing canonical values: $$|provided - calculated| \le tolerance \times |calculated|$$ With 0.5%, 0.998 against 1.00 is consistent, and 0.998 against 1.2 isn't. Whole-number types (Count) would use 0, and a calculated 0 would only match a provided 0.
 
 ### 6.10 Implementation gaps *(new)*
 - **Fetching before validating:** the validation rules expect related objects to be fetched, as noted in mod's `ExpressionValidationRule`. Until that's solved generally, they pass when something is missing.
@@ -440,6 +477,7 @@ The proposal is to compare `providedPerformance` and `calculatedPerformance` at 
 - **`variableValues` converter:** between the `jsonb` column and `Quantity` objects, still to write.
 - **`Variable.name`:** existing `Variable` subclasses, such as business.mod's `PrintDocumentSourceCodeVariable`, may use `name` as a code name. They need checking before `name` changes meaning.
 - **Validity time ranges on own declarations** (§ 8) aren't in the descriptors yet.
+- **`DataService.userLocales`** should default to `Locale.userLocales` (§ 3.10). `data-service.js` hasn't been edited yet.
 - **Where a rule's failure is attached:** `ExpressionValidationRule` finds the properties a criteria reads from its expression, keeping those that have a descriptor. Each criteria therefore reads the stored property it's about. Whether mod should let a rule declare its properties explicitly is worth raising.
 
 ### 6.11 Per-party targets and criteria *(new)*
@@ -469,6 +507,11 @@ Some indicators cover more than the reported month: Rolling 12 Month LTCR (the 1
 - **Time zones:** a plant's month runs from midnight to midnight in its own time zone. `CalendarDate` bounds carry it; where a party's time zone comes from is to be decided.
 
 ---
+
+### 6.14 Display *(new in revision 7)*
+- **`Unit.intlUnitIdentifier`** is read by the converter but isn't declared in `unit.mjson`. It's only needed when a unit's `identifier` doesn't match `Intl`'s name. Declare it once a seeded unit needs it.
+- **Unit names:** units `Intl` formats get localized names (`unitDisplay: "long"`). Our own units only have a symbol and a singular `name`, so long names need plural forms in the model.
+- **`CurrencyConverter`** still takes a symbol (`$`) and appends it. Moving it to ISO codes and `Intl` would change its output, so it's left for a separate change.
 
 ## 7. Changes from proposal 5
 
@@ -500,6 +543,7 @@ Changes to proposal 5's quantity sections, made while implementing them:
 - **`Party.relationshipRoles` becomes `ownRelationshipRoles`**, the inverse of `RelationshipRole.party`; `relationshipRoles` is now the merge along the type chain (formerly `effectiveRelationshipRoles`). `RelationshipRole`'s five `effectiveX` getters, `DisplayFormat`'s two and `Organization.effectiveIdentityProviders` are replaced by the plain properties (§ 6.12).
 
 ---
+- **`displayFormat` is dropped** (revision 7). Proposal 5 kept it on the indicator; display is now a converter's job (§ 3.10).
 
 ## 8. Carried over from earlier discussion
 
@@ -522,7 +566,11 @@ Descriptors (`.mjson`) and classes (`.js`) generated from this document and prop
 | `Variable` (updated) | mod | `data/model/variable` |
 | `ValidationRule`, `ValidationError` (severity) | mod | `core/meta/validation-rule`, `core/error/validation-error` |
 | `ExpressionValidationRule` (TODO: explicit validation properties) | mod | `core/meta/expression-validation-rule` |
-| `Quantity`, `QuantityCompositionEntry`, `Unit`, `UnitCompositionEntry`, `DisplayFormat` | mod | `data/model/…` |
+| `Quantity`, `QuantityCompositionEntry`, `Unit`, `UnitCompositionEntry` | mod | `data/model/…` |
+| `NumberConverter` (fixed, locale-aware) | mod | `core/converter/number-converter` |
+| `Locale` (`userLocales`, `userLocale`, two fixes) | mod | `core/locale` |
+| `UnitToStringConverter`, `QuantityToStringConverter` | mod | `data/converter/…` |
+| Specs (and a patch to `converter-spec.js`) | mod | `test/spec/converter/…`, `test/spec/core/locale-spec.js` |
 | `PerformanceIndicator` | mod | `data/model/performance-indicator` |
 | `PerformanceIndicatorVariable` | mod | `data/model/performance-indicator-variable` |
 | Syntax-tree helpers for the rules of § 3.8 | mod | `data/model/performance-indicator-expressions.js` |
@@ -530,4 +578,4 @@ Descriptors (`.mjson`) and classes (`.js`) generated from this document and prop
 | `PartyPerformanceIndicator` | mod | `data/model/party/party-performance-indicator` (+ `.sql`) |
 | `PartyPerformanceIndicatorMeasurement` | mod | `data/model/party/party-performance-indicator-measurement` (+ `.sql`) |
 
-Not yet written: seeds (quantity types, units, display formats, the *Ratio of sums* pattern, LTCR), the `variableValues` converter, and recalculation on change.
+Not yet written: seeds (quantity types, units, the *Ratio of sums* pattern, LTCR), the `variableValues` converter, and recalculation on change.

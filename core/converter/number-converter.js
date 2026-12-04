@@ -35,11 +35,12 @@
 /**
  * @module mod/core/converter/number-converter
  * @requires mod/core/converter/converter
+ * @requires mod/core/locale
  */
 var Converter = require("./converter").Converter;
 var Validator = require("./converter").Validator;
 var isNumber = require("./converter").isNumber;
-var isDef = require("./converter").isDef;
+var Locale = require("../locale").Locale;
 require('../shim/string');
 
 /**
@@ -138,7 +139,8 @@ var _numericValueToString = exports._numericValueToString = function (val, conve
     if (optSuffix) {
         symbol += optSuffix;
     }
-    var ex = Math.pow(10, isDef(optDecimals) ? optDecimals : 2);
+    // FIX: isDef(0) is false, so 0 decimals used to give 2. Only an unset value means 2.
+    var ex = Math.pow(10, optDecimals === undefined || optDecimals === null ? 2 : optDecimals);
     return Math.round(origVal / scale * ex) / ex + symbol;
 };
 
@@ -208,6 +210,275 @@ var numericValueToString = exports.numericValueToString = function (val, optDeci
 };
 
 
+/* -------------------------------------------------------------------------- */
+/* Locale-aware formatting and parsing, shared with the unit and quantity      */
+/* converters (mod/data/converter).                                            */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The Intl locale identifier and numbering system of a locale given as a
+ * Locale, a locale identifier, or nothing (then Locale.userLocale).
+ *
+ * Read at each call, so a converter without its own locale follows changes of
+ * Locale.userLocales. On a worker, which serves many users, give converters a
+ * locale explicitly: the one carried by the operation being handled.
+ *
+ * @param {Locale|string} [locale]
+ * @returns {{identifier: string|undefined, numberingSystem: string|undefined}}
+ */
+var intlLocaleOf = exports.intlLocaleOf = function (locale) {
+    var resolved = locale || Locale.userLocale;
+    if (typeof resolved === "string") {
+        return {identifier: resolved, numberingSystem: undefined};
+    }
+    return {
+        identifier: resolved ? resolved.identifier : undefined,
+        numberingSystem: resolved ? resolved.numberingSystem : undefined
+    };
+};
+
+var _numberFormats = new Map();
+
+/**
+ * A cached Intl.NumberFormat for a locale and options. Options set to
+ * undefined are ignored by Intl, which lets callers remove a default.
+ *
+ * Cached by locale and options rather than on each converter, so changing a
+ * converter's locale or decimals can't leave a stale formatter behind.
+ *
+ * @param {Locale|string} [locale]
+ * @param {Object} [options] Intl.NumberFormat options
+ * @returns {Intl.NumberFormat}
+ */
+var numberFormat = exports.numberFormat = function (locale, options) {
+    var intlLocale = intlLocaleOf(locale),
+        resolvedOptions = Object.assign({}, options),
+        key, format;
+
+    if (intlLocale.numberingSystem && !resolvedOptions.numberingSystem) {
+        resolvedOptions.numberingSystem = intlLocale.numberingSystem;
+    }
+    key = (intlLocale.identifier || "") + "|" + JSON.stringify(resolvedOptions);
+    format = _numberFormats.get(key);
+    if (!format) {
+        if (_numberFormats.size > 256) {
+            _numberFormats.clear();
+        }
+        format = new Intl.NumberFormat(intlLocale.identifier, resolvedOptions);
+        _numberFormats.set(key, format);
+    }
+    return format;
+};
+
+var _numberSymbols = new Map();
+
+/**
+ * The symbols a locale writes numbers with: group and decimal separators,
+ * minus sign, and digits (e.g. Arabic-Indic digits in ar-EG), found with
+ * Intl.NumberFormat.prototype.formatToParts.
+ *
+ * @param {Locale|string} [locale]
+ * @returns {{group: string, decimal: string, minusSign: string, digits: Map<string, string>}}
+ */
+var numberSymbols = exports.numberSymbols = function (locale) {
+    var format = numberFormat(locale),
+        resolved = format.resolvedOptions(),
+        key = resolved.locale + "|" + resolved.numberingSystem,
+        symbols = _numberSymbols.get(key),
+        parts, digitString, i;
+
+    if (!symbols) {
+        symbols = {group: ",", decimal: ".", minusSign: "-", digits: new Map()};
+        parts = format.formatToParts(-1234567.8);
+        for (i = 0; i < parts.length; i++) {
+            if (parts[i].type === "group") symbols.group = parts[i].value;
+            else if (parts[i].type === "decimal") symbols.decimal = parts[i].value;
+            else if (parts[i].type === "minusSign") symbols.minusSign = parts[i].value;
+        }
+        digitString = numberFormat(locale, {useGrouping: false}).format(9876543210);
+        for (i = 0; i < digitString.length; i++) {
+            symbols.digits.set(digitString[i], String(9 - i));
+        }
+        symbols.isWhitespaceGroup = /\s/.test(symbols.group);
+        symbols.isApostropheGroup = symbols.group === "'" || symbols.group === "\u2019";
+        _numberSymbols.set(key, symbols);
+    }
+    return symbols;
+};
+
+/* Bidirectional marks Intl inserts in some locales (e.g. ar). */
+var BIDI_MARKS_RE = /[\u200e\u200f\u061c]/g;
+exports.BIDI_MARKS_RE = BIDI_MARKS_RE;
+
+/**
+ * Rewrites a number written for a locale with ASCII digits, "." and "-", or
+ * returns null if the text isn't a number in that locale. Strict: anything
+ * that isn't a digit, the locale's separators or a sign makes it null, so
+ * "12abc" isn't read as 12.
+ *
+ * - Group separators are removed. When the locale's is a space (fr-FR's narrow
+ *   no-break space, sv-SE's no-break space), any space is accepted, since
+ *   that's what people type. When it's an apostrophe (de-CH), both ' and ’ are.
+ * - The locale's digits are read as well as ASCII digits.
+ * - "-", "−" (U+2212) and the locale's minus sign are all read as minus.
+ *
+ * @private
+ * @param {string} text
+ * @param {Locale|string} [locale]
+ * @returns {string|null} e.g. "-1234.5"
+ */
+var normalizeLocalizedNumber = function (text, locale) {
+    var symbols = numberSymbols(locale),
+        value = String(text).replace(BIDI_MARKS_RE, "").trim(),
+        normalized = "",
+        i, character;
+
+    for (i = 0; i < value.length; i++) {
+        character = value[i];
+        if (character >= "0" && character <= "9") {
+            normalized += character;
+        } else if (symbols.digits.has(character)) {
+            normalized += symbols.digits.get(character);
+        } else if (character === symbols.decimal) {
+            normalized += ".";
+        } else if (
+            character === symbols.group ||
+            (symbols.isWhitespaceGroup && /\s/.test(character)) ||
+            (symbols.isApostropheGroup && (character === "'" || character === "\u2019"))
+        ) {
+            continue;
+        } else if (character === symbols.minusSign || character === "-" || character === "\u2212") {
+            normalized += "-";
+        } else if (character === "+") {
+            normalized += "+";
+        } else {
+            return null;
+        }
+    }
+    if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(normalized)) {
+        return null;
+    }
+    return normalized;
+};
+
+/**
+ * Parses a number written for a locale. Strict: anything that isn't a digit,
+ * the locale's separators or a sign makes it NaN, so "12abc" isn't read as 12.
+ * See normalizeLocalizedNumber for what's accepted.
+ *
+ * @param {string} text
+ * @param {Locale|string} [locale]
+ * @returns {number} NaN if the text isn't a number in that locale
+ */
+var parseLocalizedNumber = exports.parseLocalizedNumber = function (text, locale) {
+    var normalized = normalizeLocalizedNumber(text, locale);
+    return normalized === null ? NaN : Number(normalized);
+};
+
+/**
+ * Options of the Intl.NumberFormat used to shorten numbers: CLDR's short
+ * compact notation, e.g. 1.5K and 2M in en-US, 1,5 Mio. in de-DE, 1,5 B (bin)
+ * in tr-TR, 150万 in ja-JP. Some locales don't shorten thousands (de-DE
+ * shows 12.345).
+ * @private
+ */
+var COMPACT_OPTIONS = {notation: "compact", compactDisplay: "short"};
+
+var _compactScales = new Map();
+
+/**
+ * The words or abbreviations a locale shortens numbers with, and the power of
+ * ten each stands for, found by formatting 1, 2 and 5 × 10^3 to 10^18 in the
+ * locale's short compact notation.
+ *
+ * @param {Locale|string} [locale]
+ * @returns {Array<{text: string, exponent: number}>} longest text first, e.g.
+ * [{text: "Mio.", exponent: 6}, {text: "Mrd.", exponent: 9}, ...] for de-DE
+ */
+var compactScales = exports.compactScales = function (locale) {
+    var format = numberFormat(locale, Object.assign({maximumFractionDigits: 0}, COMPACT_OPTIONS)),
+        resolved = format.resolvedOptions(),
+        key = resolved.locale + "|" + resolved.numberingSystem,
+        scales = _compactScales.get(key),
+        seen, exponent, multiples, i, value, parts, j, text, digits, shown;
+
+    if (!scales) {
+        scales = [];
+        seen = new Map();
+        multiples = [1, 2, 5];
+        for (exponent = 3; exponent <= 18; exponent++) {
+            for (i = 0; i < multiples.length; i++) {
+                value = multiples[i] * Math.pow(10, exponent);
+                parts = format.formatToParts(value);
+                text = "";
+                digits = "";
+                for (j = 0; j < parts.length; j++) {
+                    if (parts[j].type === "compact") {
+                        text += parts[j].value;
+                    } else if (parts[j].type === "integer" || parts[j].type === "group" ||
+                               parts[j].type === "decimal" || parts[j].type === "fraction") {
+                        digits += parts[j].value;
+                    }
+                }
+                text = text.replace(/\s+/g, " ").trim();
+                shown = parseLocalizedNumber(digits, locale);
+                if (text && shown > 0 && !seen.has(text)) {
+                    seen.set(text, true);
+                    scales.push({text: text, exponent: Math.round(Math.log10(value / shown))});
+                }
+            }
+        }
+        scales.sort(function (a, b) {
+            return b.text.length - a.text.length;
+        });
+        _compactScales.set(key, scales);
+    }
+    return scales;
+};
+
+/**
+ * Parses a number shortened the way the locale shortens numbers, e.g.
+ * "1.5K" in en-US, "1,51 Mio." in de-DE, "150.9万" in ja-JP. The
+ * abbreviation can come before or after the number, with or without a
+ * space, in any case ("1.5k" is read as 1500 in en-US).
+ *
+ * Returns NaN for text without one of the locale's abbreviations, including
+ * plain numbers: use parseLocalizedNumber for those.
+ *
+ * @param {string} text
+ * @param {Locale|string} [locale]
+ * @returns {number}
+ */
+var parseCompactNumber = exports.parseCompactNumber = function (text, locale) {
+    var value = String(text).replace(BIDI_MARKS_RE, "").replace(/\s+/g, " ").trim(),
+        scales = compactScales(locale),
+        lowerValue = value.toLowerCase(),
+        pass, i, scale, candidate, subject, rest, normalized;
+
+    // Exact case first, so a locale distinguishing two abbreviations by case keeps them apart.
+    for (pass = 0; pass < 2; pass++) {
+        subject = pass === 0 ? value : lowerValue;
+        for (i = 0; i < scales.length; i++) {
+            scale = scales[i];
+            candidate = pass === 0 ? scale.text : scale.text.toLowerCase();
+            rest = null;
+            if (subject.length > candidate.length && subject.slice(-candidate.length) === candidate) {
+                rest = value.slice(0, -candidate.length);
+            } else if (subject.length > candidate.length && subject.slice(0, candidate.length) === candidate) {
+                rest = value.slice(candidate.length);
+            }
+            if (rest !== null) {
+                normalized = normalizeLocalizedNumber(rest, locale);
+                if (normalized !== null) {
+                    // Through the decimal string, so 1.51 × 10^6 is exactly 1510000.
+                    return Number(normalized + "e" + scale.exponent);
+                }
+            }
+        }
+    }
+    return NaN;
+};
+
 
 /**
  * @class NumberValidator
@@ -218,9 +489,8 @@ var NumberValidator = exports.NumberValidator = Validator.specialize( /** @lends
 
     /**
      * Indicates whether floating point values are allowed.
-     * If `true` (the default) then the validator attempts to parse the string
-     * as a float value.
-     * If `false`, it attempts to parse the value as an integer.
+     * If `true` (the default), any number is accepted.
+     * If `false`, only integers are: "1.9" is refused, not truncated to 1.
      * @type {Property}
      * @default {boolean} true
      */
@@ -229,11 +499,21 @@ var NumberValidator = exports.NumberValidator = Validator.specialize( /** @lends
     },
 
     /**
+     * If `false`, negative numbers are refused.
      * @type {Property}
      * @default {boolean} true
      */
     allowNegative: {
         value: true
+    },
+
+    /**
+     * The locale numbers are written for. Unset: Locale.userLocale.
+     * @type {Locale|string}
+     * @default null
+     */
+    locale: {
+        value: null
     },
 
     /**
@@ -247,20 +527,27 @@ var NumberValidator = exports.NumberValidator = Validator.specialize( /** @lends
     validate: {
         value: function (v) {
             var num;
-            v = v || '';
-            v = v.replace(/,/g, '');
 
+            // FIX: a number used to reach v.replace() and throw a TypeError.
             if (isNumber(v)) {
                 num = v;
             } else {
-                num = (this.allowFloat === true ? parseFloat(v, 10) : parseInt(v, 10));
+                // FIX: was v.replace(/,/g, '') then parseFloat: "1,5" in de-DE gave 15, "12abc" gave 12.
+                num = parseLocalizedNumber(v === undefined || v === null ? "" : v, this.locale);
             }
+
             if (isNaN(num)) {
-                // error
                 return {message: 'Invalid Number'};
-            } else {
-                return num;
             }
+            // FIX: allowFloat: false used to truncate ("1.9" -> 1).
+            if (this.allowFloat !== true && !Number.isInteger(num)) {
+                return {message: 'Invalid Integer'};
+            }
+            // FIX: allowNegative used to be ignored.
+            if (this.allowNegative === false && num < 0) {
+                return {message: 'Negative Number Not Allowed'};
+            }
+            return num;
         }
     }
 
@@ -269,7 +556,14 @@ var NumberValidator = exports.NumberValidator = Validator.specialize( /** @lends
 
 /**
  * @class NumberConverter
- * @classdesc Formats a number for easier readability.
+ * @classdesc Formats a number for easier readability, in a locale.
+ *
+ * Formatting uses Intl.NumberFormat: group and decimal separators, and digits,
+ * are the locale's. The locale is `locale` if set, else Locale.userLocale,
+ * read at each conversion.
+ *
+ * With `shorten`, numbers are abbreviated the way the locale abbreviates
+ * them (1.5K, 1,5 Mio., 150万), and revert() reads those abbreviations back.
  */
 var NumberConverter = exports.NumberConverter = Converter.specialize( /** @lends NumberConverter# */ {
 
@@ -291,20 +585,51 @@ var NumberConverter = exports.NumberConverter = Converter.specialize( /** @lends
     },
 
     /**
-     * @type {Property}
-     * @default {string} null
+     * If true, numbers are abbreviated with the locale's short compact
+     * notation: 1.5K and 2M in en-US, 1,5 Mio. in de-DE, 150万 in ja-JP.
+     * `decimals` is the maximum number of decimals of the abbreviated number
+     * (1.51M with 2). `forceDecimals` doesn't apply, so 100000 is 100K, not
+     * 100.00K. revert() reads the locale's abbreviations, as well as plain
+     * numbers.
+     *
+     * Unlike before, values under 1 aren't shown with SI prefixes (0.05 used to
+     * be 50m, easily read as 50 million), and values from 10^15 keep the
+     * largest abbreviation (1000T in en-US, used to be 1P).
+     * @type {boolean}
+     * @default null
      */
-        // valid fn values are:
     shorten: {
         value: null
     },
 
+    _decimals: {
+        value: undefined
+    },
+
     /**
-     * @type {Property}
-     * @default {number} 2
+     * Maximum number of decimals shown; also the minimum when forceDecimals
+     * is true. 0 shows whole numbers.
+     * @type {number}
+     * @default 2
      */
     decimals: {
-        value: 2
+        get: function () {
+            return this._decimals === undefined || this._decimals === null ? 2 : this._decimals;
+        },
+        set: function (value) {
+            this._decimals = value;
+        }
+    },
+
+    /**
+     * True when decimals was set, rather than defaulting to 2. Lets a
+     * QuantityToStringConverter keep a currency's own number of decimals.
+     * @type {boolean}
+     */
+    hasSpecifiedDecimals: {
+        get: function () {
+            return this._decimals !== undefined && this._decimals !== null;
+        }
     },
 
     /**
@@ -321,6 +646,24 @@ var NumberConverter = exports.NumberConverter = Converter.specialize( /** @lends
      */
     round: {
         value: null
+    },
+
+    _locale: {
+        value: null
+    },
+
+    /**
+     * The locale numbers are written for: a Locale, or a locale identifier.
+     * Unset: Locale.userLocale, read at each conversion.
+     * @type {Locale|string}
+     */
+    locale: {
+        get: function () {
+            return this._locale || Locale.userLocale;
+        },
+        set: function (value) {
+            this._locale = value;
+        }
     },
 
     _reg: {
@@ -343,6 +686,11 @@ var NumberConverter = exports.NumberConverter = Converter.specialize( /** @lends
         value: true
     },
 
+    /**
+     * Not used by convert() anymore, which formats with Intl.NumberFormat.
+     * Kept for subclasses that call it.
+     * @deprecated
+     */
     // credit: sugar.js - https://github.com/andrewplummer/Sugar
     _makeReadable: {
         value: function (num, comma, period) {
@@ -368,6 +716,75 @@ var NumberConverter = exports.NumberConverter = Converter.specialize( /** @lends
     },
 
     /**
+     * The Intl.NumberFormat options for decimals and forceDecimals.
+     * @function
+     * @returns {Object}
+     */
+    numberFormatOptions: {
+        value: function () {
+            var decimals = this.decimals;
+            if (decimals === undefined || decimals === null) {
+                decimals = 2;
+            }
+            return {
+                minimumFractionDigits: this.forceDecimals ? decimals : 0,
+                maximumFractionDigits: decimals
+            };
+        }
+    },
+
+    /**
+     * Formats a number with this converter's decimals, forceDecimals and round.
+     * Used by convert(), and by converters composing this one, such as
+     * QuantityToStringConverter, which add a unit or a currency.
+     *
+     * @function
+     * @param {number} value
+     * @param {Object} [overrides] Intl.NumberFormat options merged over this
+     * converter's, e.g. {style: "unit", unit: "hour"}
+     * @param {Locale|string} [locale] defaults to this.locale
+     * @returns {string}
+     */
+    formatNumber: {
+        value: function (value, overrides, locale) {
+            var number = this.round ? Math.round(value) : value,
+                options = this.numberFormatOptions();
+            if (overrides) {
+                Object.assign(options, overrides);
+            }
+            return numberFormat(locale || this.locale, options).format(number);
+        }
+    },
+
+    /**
+     * Parses a number written for a locale, applying allowFloat and
+     * allowNegative.
+     *
+     * @function
+     * @param {string} stringValue
+     * @param {Locale|string} [locale] defaults to this.locale
+     * @returns {number}
+     * @throws {Error} if it isn't an allowed number
+     */
+    parseNumber: {
+        value: function (stringValue, locale) {
+            // The validator is shared by all instances: set it up just before using it.
+            this.validator.allowFloat = this.allowFloat;
+            this.validator.allowNegative = this.allowNegative;
+            this.validator.locale = locale || this.locale;
+
+            var result = this.validator.validate(stringValue);
+
+            if (isNumber(result)) {
+                return result;
+            } else {
+                // error object {code, message}
+                throw new Error(result.message);
+            }
+        }
+    },
+
+    /**
      * @function
      * @param {number} value The value to convert.
      * @returns {string}
@@ -375,26 +792,20 @@ var NumberConverter = exports.NumberConverter = Converter.specialize( /** @lends
     convert: {
         value: function (v) {
             if (this.shorten) {
-                // shorten the number to 10K, 100K, 1M etc
-                return numericValueToString(v, this.decimals);
-            } else {
-                var num;
-                if (this.round) {
-                    num = Number(Math.round(v)).toString();
-                } else {
-                    var ex = Math.pow(10, this.decimals || 2);
-                    var scale = 1;
-                    num = Number(Math.round(v / scale * ex) / ex);
-                }
-                return this._makeReadable(num); //.toString();
-
+                // FIX: used numericValueToString, which ignores the locale (1.51M in de-DE,
+                // where 1,51 Mio. is expected, and 1.5K in tr-TR, where B means thousand).
+                return this.formatNumber(v, Object.assign({minimumFractionDigits: 0}, COMPACT_OPTIONS));
             }
+            // FIX: was Math.pow(10, this.decimals || 2), so decimals: 0 gave 2 decimals,
+            // and _makeReadable always used "," and ".".
+            return this.formatNumber(v);
         }
     },
 
     /**
      * @function
-     * @param {string} stringValue The string representation of a number.
+     * @param {string} stringValue The string representation of a number, in
+     * this converter's locale; with `shorten`, possibly abbreviated (1.5K).
      * @returns {number} The numeric value validated with to {@link
      * NumberConverter#validator}.
      * @throws {Error} if the return value of {@link
@@ -405,22 +816,16 @@ var NumberConverter = exports.NumberConverter = Converter.specialize( /** @lends
      */
     revert: {
         value: function (stringValue) {
-            // use a Validator to validate first
-            this.validator.allowFloat = this.allowFloat;
-            this.validator.allowNegative = this.allowNegative;
-
-            var result = this.validator.validate(stringValue);
-
-            if (isNumber(result)) {
-                return result;
-            } else {
-                // error object {code, message}
-                //return null;
-                throw new Error(result.message);
+            var expanded;
+            if (this.shorten && typeof stringValue === "string") {
+                expanded = parseCompactNumber(stringValue, this.locale);
+                if (!isNaN(expanded)) {
+                    // Through parseNumber, so allowFloat and allowNegative still apply.
+                    return this.parseNumber(expanded);
+                }
             }
-            //return parseFloat(stringValue, 10) || null;
+            return this.parseNumber(stringValue);
         }
     }
 
 });
-

@@ -34,7 +34,7 @@
             "name": "name",
             "isLocalizable": true,
             "valueType": "string",
-            "description": "A short, non user-facing name to refer to the variable"
+            "description": "User-facing name of the variable, e.g. 'Hours worked'. The code-friendly name is 'identifier'."
         }
     },
     "displayName": {
@@ -43,7 +43,7 @@
             "name": "displayName",
             "isLocalizable": true,
             "valueType": "string",
-            "description": "User-facing name of the variable"
+            "description": "Deprecated: use 'name', which is now the user-facing name. Kept until existing data is migrated."
         }
     },
     "type": {

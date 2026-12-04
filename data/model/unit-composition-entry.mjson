@@ -1,0 +1,77 @@
+{
+    "root": {
+        "prototype": "core/meta/module-object-descriptor",
+        "values": {
+            "name": "UnitCompositionEntry",
+            "description": "One factor of a unit's composition: a base quantity type raised to an exponent. Embedded in the unit.",
+            "propertyDescriptors": [
+                {
+                    "@": "unit"
+                },
+                {
+                    "@": "baseQuantity"
+                },
+                {
+                    "@": "exponent"
+                }
+            ],
+            "objectDescriptorModule": {
+                "%": "./unit-composition-entry.mjson"
+            },
+            "exportName": "UnitCompositionEntry",
+            "module": {
+                "%": "./unit-composition-entry"
+            },
+            "object": {
+                "@": "UnitCompositionEntryPrototype"
+            },
+            "parent": {
+                "@": "DataObjectDescriptor"
+            }
+        }
+    },
+    "UnitCompositionEntryPrototype": {
+        "object": "./unit-composition-entry"
+    },
+    "DataObjectDescriptor": {
+        "object": "data/model/data-object.mjson"
+    },
+    "UnitDescriptor": {
+        "object": "./unit.mjson"
+    },
+    "QuantityDescriptor": {
+        "object": "./quantity.mjson"
+    },
+    "unit": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "unit",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "UnitDescriptor"
+            },
+            "inversePropertyName": "composition"
+        }
+    },
+    "baseQuantity": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "baseQuantity",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "QuantityDescriptor"
+            },
+            "description": "A base quantity type, e.g. Length."
+        }
+    },
+    "exponent": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "exponent",
+            "valueType": "number",
+            "cardinality": 1
+        }
+    }
+}

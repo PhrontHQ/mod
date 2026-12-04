@@ -1,0 +1,170 @@
+{
+    "root": {
+        "prototype": "core/meta/module-object-descriptor",
+        "values": {
+            "name": "PartyPerformanceIndicator",
+            "description": "A performance indicator that a party treats as key: its place on the party's board (order, visibility), and the party's own performance target, success criteria and warning criteria, overriding the indicator's. Replaces OrganizationKeyPerformanceIndicator (proposal 5) and PillarKpiAssociation. A party lists an indicator at most once.",
+            "propertyDescriptors": [
+                {
+                    "@": "party"
+                },
+                {
+                    "@": "performanceIndicator"
+                },
+                {
+                    "@": "order"
+                },
+                {
+                    "@": "visibility"
+                },
+                {
+                    "@": "performanceTarget"
+                },
+                {
+                    "@": "successCriteria"
+                },
+                {
+                    "@": "warningCriteria"
+                }
+            ],
+            "validationRules": [
+                {
+                    "@": "performanceTargetAllowedRule"
+                }
+            ],
+            "objectDescriptorModule": {
+                "%": "./party-performance-indicator.mjson"
+            },
+            "exportName": "PartyPerformanceIndicator",
+            "module": {
+                "%": "./party-performance-indicator"
+            },
+            "object": {
+                "@": "PartyPerformanceIndicatorPrototype"
+            },
+            "parent": {
+                "@": "DataObjectDescriptor"
+            }
+        }
+    },
+    "PartyPerformanceIndicatorPrototype": {
+        "object": "./party-performance-indicator"
+    },
+    "DataObjectDescriptor": {
+        "object": "data/model/data-object.mjson"
+    },
+    "PartyDescriptor": {
+        "object": "./party.mjson"
+    },
+    "PerformanceIndicatorDescriptor": {
+        "object": "data/model/performance-indicator.mjson"
+    },
+    "QuantityDescriptor": {
+        "object": "data/model/quantity.mjson"
+    },
+    "CriteriaDescriptor": {
+        "object": "core/criteria.mjson"
+    },
+    "party": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "party",
+            "valueType": "object",
+            "cardinality": 1,
+            "mandatory": true,
+            "valueDescriptor": {
+                "@": "PartyDescriptor"
+            },
+            "inversePropertyName": "keyPerformanceIndicators",
+            "description": "The party for which the indicator is key: a control center, a pillar, a team..."
+        }
+    },
+    "performanceIndicator": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "performanceIndicator",
+            "valueType": "object",
+            "cardinality": 1,
+            "mandatory": true,
+            "valueDescriptor": {
+                "@": "PerformanceIndicatorDescriptor"
+            },
+            "inversePropertyName": "partyPerformanceIndicators"
+        }
+    },
+    "order": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "order",
+            "valueType": "string",
+            "cardinality": 1,
+            "description": "Sortable-in-place position (fractional indexing) for drag-reorder."
+        }
+    },
+    "visibility": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "visibility",
+            "valueType": "boolean",
+            "cardinality": 1,
+            "defaultValue": true,
+            "description": "Shown or hidden on this party's board."
+        }
+    },
+    "performanceTarget": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "performanceTarget",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "QuantityDescriptor"
+            },
+            "description": "This party's performance target, overriding the indicator's. A measurement's performanceTarget overrides it in turn. Reading it returns this value, else the indicator's."
+        }
+    },
+    "successCriteria": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "successCriteria",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "CriteriaDescriptor"
+            },
+            "description": "This party's success criteria, overriding the indicator's. Reading it returns this value, else the indicator's."
+        }
+    },
+    "warningCriteria": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "warningCriteria",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "CriteriaDescriptor"
+            },
+            "description": "This party's warning criteria, overriding the indicator's. Reading it returns this value, else the indicator's."
+        }
+    },
+    "performanceTargetAllowedRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "performanceTargetAllowed",
+            "message": "The performance target must be of the indicator's quantity type, in one of its supported units.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "performanceTargetAllowedCriteria"
+            }
+        }
+    },
+    "performanceTargetAllowedCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!_performanceTarget || !performanceIndicator || performanceTarget.quantityType == performanceIndicator.quantityType && (performanceIndicator.supportedUnits.length == 0 || performanceIndicator.supportedUnits.has(performanceTarget.unit))"
+        }
+    }
+}

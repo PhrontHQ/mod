@@ -1,0 +1,349 @@
+{
+    "root": {
+        "prototype": "core/meta/module-object-descriptor",
+        "values": {
+            "name": "PartyPerformanceIndicatorMeasurement",
+            "description": "A performance indicator's results for one subject over one measured time range: the value of each variable (Quantities), the performance we calculate, the performance provided from outside, the performance target, and whether the success and warning criteria are met. At most one per (performanceIndicator, subject, measuredTimeRange). Replaces PerformanceIndicatorMeasurement.",
+            "propertyDescriptors": [
+                {
+                    "@": "performanceIndicator"
+                },
+                {
+                    "@": "subject"
+                },
+                {
+                    "@": "measuredTimeRange"
+                },
+                {
+                    "@": "partyPerformanceIndicator"
+                },
+                {
+                    "@": "variableValues"
+                },
+                {
+                    "@": "calculatedPerformance"
+                },
+                {
+                    "@": "providedPerformance"
+                },
+                {
+                    "@": "performance"
+                },
+                {
+                    "@": "performanceTarget"
+                },
+                {
+                    "@": "successCriteria"
+                },
+                {
+                    "@": "warningCriteria"
+                },
+                {
+                    "@": "isSuccessCriteriaMet"
+                },
+                {
+                    "@": "isWarningCriteriaMet"
+                },
+                {
+                    "@": "comment"
+                }
+            ],
+            "validationRules": [
+                {
+                    "@": "calculatedPerformanceOfIndicatorQuantityTypeRule"
+                },
+                {
+                    "@": "providedPerformanceAllowedRule"
+                },
+                {
+                    "@": "performanceTargetAllowedRule"
+                },
+                {
+                    "@": "variableValuesAllowedRule"
+                }
+            ],
+            "objectDescriptorModule": {
+                "%": "./party-performance-indicator-measurement.mjson"
+            },
+            "exportName": "PartyPerformanceIndicatorMeasurement",
+            "module": {
+                "%": "./party-performance-indicator-measurement"
+            },
+            "object": {
+                "@": "PartyPerformanceIndicatorMeasurementPrototype"
+            },
+            "parent": {
+                "@": "DataObjectDescriptor"
+            }
+        }
+    },
+    "PartyPerformanceIndicatorMeasurementPrototype": {
+        "object": "./party-performance-indicator-measurement"
+    },
+    "DataObjectDescriptor": {
+        "object": "data/model/data-object.mjson"
+    },
+    "PerformanceIndicatorDescriptor": {
+        "object": "data/model/performance-indicator.mjson"
+    },
+    "PartyDescriptor": {
+        "object": "./party.mjson"
+    },
+    "PartyPerformanceIndicatorDescriptor": {
+        "object": "./party-performance-indicator.mjson"
+    },
+    "QuantityDescriptor": {
+        "object": "data/model/quantity.mjson"
+    },
+    "RangeDescriptor": {
+        "object": "core/range.mjson"
+    },
+    "performanceIndicator": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "performanceIndicator",
+            "valueType": "object",
+            "cardinality": 1,
+            "mandatory": true,
+            "valueDescriptor": {
+                "@": "PerformanceIndicatorDescriptor"
+            },
+            "inversePropertyName": "measurements"
+        }
+    },
+    "subject": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "subject",
+            "valueType": "object",
+            "cardinality": 1,
+            "mandatory": true,
+            "valueDescriptor": {
+                "@": "PartyDescriptor"
+            },
+            "inversePropertyName": "performanceIndicatorMeasurements",
+            "description": "The party measured: Team A, a Zone, a Plant."
+        }
+    },
+    "measuredTimeRange": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "measuredTimeRange",
+            "valueType": "date",
+            "collectionValueType": "range",
+            "cardinality": 1,
+            "mandatory": true,
+            "valueDescriptor": {
+                "@": "RangeDescriptor"
+            },
+            "description": "The time range measured, e.g. June 2026: from 1 June 2026, up to but not including 1 July 2026."
+        }
+    },
+    "partyPerformanceIndicator": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "partyPerformanceIndicator",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "PartyPerformanceIndicatorDescriptor"
+            },
+            "isSerializable": false,
+            "readOnly": true,
+            "definition": "subject.keyPerformanceIndicators.filter{performanceIndicator == ^performanceIndicator}.one()",
+            "description": "Derived: the subject's PartyPerformanceIndicator for this indicator, if the subject lists it. Unset for a subject measured without listing the indicator; the indicator's target and criteria then apply."
+        }
+    },
+    "variableValues": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "variableValues",
+            "valueType": "object",
+            "description": "Stored as jsonb: one Quantity (value and unit) per variable, keyed by variable identifier. Entered values for variables without valueExpression, and a snapshot of the values used for those with one."
+        }
+    },
+    "calculatedPerformance": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "calculatedPerformance",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "QuantityDescriptor"
+            },
+            "description": "The result computed by the Control Center, in the unit performance is reported in: the performance target's unit, else the indicator's first supported unit. Embedded Quantity columns. Recomputed when inputs change."
+        }
+    },
+    "providedPerformance": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "providedPerformance",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "QuantityDescriptor"
+            },
+            "description": "A result calculated outside the Control Center, entered by a user or imported. Embedded Quantity columns. Never modified by a recalculation."
+        }
+    },
+    "performance": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "performance",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "QuantityDescriptor"
+            },
+            "isSerializable": false,
+            "readOnly": true,
+            "description": "Derived, provisional (open question 6.1): providedPerformance if set, else calculatedPerformance. What boards show and the criteria are evaluated with."
+        }
+    },
+    "performanceTarget": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "performanceTarget",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "QuantityDescriptor"
+            },
+            "description": "Performance target for this measured time range. Reading it returns this value, else the PartyPerformanceIndicator's, else the indicator's. Embedded Quantity columns."
+        }
+    },
+    "successCriteria": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "successCriteria",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "CriteriaDescriptor"
+            },
+            "isSerializable": false,
+            "readOnly": true,
+            "description": "Derived: the PartyPerformanceIndicator's success criteria, else the indicator's. A measurement has none of its own."
+        }
+    },
+    "warningCriteria": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "warningCriteria",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "CriteriaDescriptor"
+            },
+            "isSerializable": false,
+            "readOnly": true,
+            "description": "Derived: the PartyPerformanceIndicator's warning criteria, else the indicator's. A measurement has none of its own."
+        }
+    },
+    "isSuccessCriteriaMet": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "isSuccessCriteriaMet",
+            "valueType": "boolean",
+            "description": "Result of the success criteria for performance and performanceTarget. Stored so it can be queried in SQL. Unset (unknown) when the performance, the target or the criteria are missing."
+        }
+    },
+    "isWarningCriteriaMet": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "isWarningCriteriaMet",
+            "valueType": "boolean",
+            "description": "Result of the warning criteria, evaluated only when the success criteria aren't met; false when they are. Unset when there are no warning criteria, or the success result is unknown. What happens when it's true is a business workflow, outside this model."
+        }
+    },
+    "comment": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "comment",
+            "valueType": "string"
+        }
+    },
+    "calculatedPerformanceOfIndicatorQuantityTypeRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "calculatedPerformanceOfIndicatorQuantityType",
+            "message": "The calculated performance must be of the indicator's quantity type.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "calculatedPerformanceOfIndicatorQuantityTypeCriteria"
+            }
+        }
+    },
+    "calculatedPerformanceOfIndicatorQuantityTypeCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!calculatedPerformance || !performanceIndicator || calculatedPerformance.quantityType == performanceIndicator.quantityType"
+        }
+    },
+    "providedPerformanceAllowedRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "providedPerformanceAllowed",
+            "message": "The provided performance must be of the indicator's quantity type, in one of its supported units.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "providedPerformanceAllowedCriteria"
+            }
+        }
+    },
+    "providedPerformanceAllowedCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!providedPerformance || !performanceIndicator || providedPerformance.quantityType == performanceIndicator.quantityType && (performanceIndicator.supportedUnits.length == 0 || performanceIndicator.supportedUnits.has(providedPerformance.unit))"
+        }
+    },
+    "performanceTargetAllowedRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "performanceTargetAllowed",
+            "message": "The performance target must be of the indicator's quantity type, in one of its supported units.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "performanceTargetAllowedCriteria"
+            }
+        }
+    },
+    "performanceTargetAllowedCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!_performanceTarget || !performanceIndicator || performanceTarget.quantityType == performanceIndicator.quantityType && (performanceIndicator.supportedUnits.length == 0 || performanceIndicator.supportedUnits.has(performanceTarget.unit))"
+        }
+    },
+    "variableValuesAllowedRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "variableValuesAllowed",
+            "message": "A variable value is for an unknown variable, of another quantity type, or in a unit it doesn't support.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "variableValuesAllowedCriteria"
+            }
+        }
+    },
+    "variableValuesAllowedCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!variableValues || invalidVariableValueIdentifiers.length == 0"
+        }
+    },
+    "CriteriaDescriptor": {
+        "object": "core/criteria.mjson"
+    }
+}

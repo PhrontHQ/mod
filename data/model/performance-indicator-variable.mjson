@@ -1,0 +1,174 @@
+{
+    "root": {
+        "prototype": "core/meta/module-object-descriptor",
+        "values": {
+            "name": "PerformanceIndicatorVariable",
+            "description": "A named input of a performance indicator (lostTimeCases, hoursWorked), with a quantity type and supported units. Either its value is reached from the model through valueExpression, evaluated with the measurement as source (e.g. hours worked from the subject's timesheets), or, without valueExpression, it's entered or imported into the measurement's variableValues. Base measures are variables, not indicators.",
+            "propertyDescriptors": [
+                {
+                    "@": "performanceIndicator"
+                },
+                {
+                    "@": "quantityType"
+                },
+                {
+                    "@": "ownSupportedUnits"
+                },
+                {
+                    "@": "supportedUnits"
+                }
+            ],
+            "validationRules": [
+                {
+                    "@": "identifierRequiredRule"
+                },
+                {
+                    "@": "valueExpressionParsesRule"
+                },
+                {
+                    "@": "supportedUnitsAllowedRule"
+                }
+            ],
+            "objectDescriptorModule": {
+                "%": "./performance-indicator-variable.mjson"
+            },
+            "exportName": "PerformanceIndicatorVariable",
+            "module": {
+                "%": "./performance-indicator-variable"
+            },
+            "object": {
+                "@": "PerformanceIndicatorVariablePrototype"
+            },
+            "parent": {
+                "@": "VariableDescriptor"
+            }
+        }
+    },
+    "PerformanceIndicatorVariablePrototype": {
+        "object": "./performance-indicator-variable"
+    },
+    "VariableDescriptor": {
+        "object": "./variable.mjson"
+    },
+    "PerformanceIndicatorDescriptor": {
+        "object": "./performance-indicator.mjson"
+    },
+    "QuantityDescriptor": {
+        "object": "./quantity.mjson"
+    },
+    "UnitDescriptor": {
+        "object": "./unit.mjson"
+    },
+    "performanceIndicator": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "performanceIndicator",
+            "valueType": "object",
+            "cardinality": 1,
+            "mandatory": true,
+            "valueDescriptor": {
+                "@": "PerformanceIndicatorDescriptor"
+            },
+            "inversePropertyName": "ownVariables",
+            "description": "The indicator (or pattern) declaring this variable."
+        }
+    },
+    "quantityType": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "quantityType",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "QuantityDescriptor"
+            },
+            "description": "E.g. Time for hoursWorked, Count for lostTimeCases."
+        }
+    },
+    "ownSupportedUnits": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "ownSupportedUnits",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "UnitDescriptor"
+            },
+            "description": "Units the value can be entered or displayed in. The first one is the unit of plain numbers returned by valueExpression."
+        }
+    },
+    "supportedUnits": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "supportedUnits",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "UnitDescriptor"
+            },
+            "isSerializable": false,
+            "readOnly": true,
+            "description": "Derived: ownSupportedUnits, or the quantity type's possible units."
+        }
+    },
+    "identifierRequiredRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "identifierRequired",
+            "message": "A variable needs an identifier, used in expressions.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "identifierRequiredCriteria"
+            }
+        }
+    },
+    "identifierRequiredCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "identifier.defined() && identifier != ''"
+        }
+    },
+    "valueExpressionParsesRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "valueExpressionParses",
+            "message": "The variable's expression doesn't parse.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "valueExpressionParsesCriteria"
+            }
+        }
+    },
+    "valueExpressionParsesCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!valueExpression || valueExpressionSyntaxError == null"
+        }
+    },
+    "supportedUnitsAllowedRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "supportedUnitsAllowed",
+            "message": "A supported unit isn't one of the quantity type's possible units.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "supportedUnitsAllowedCriteria"
+            }
+        }
+    },
+    "supportedUnitsAllowedCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!ownSupportedUnits || unsupportedOwnUnits.length == 0"
+        }
+    }
+}

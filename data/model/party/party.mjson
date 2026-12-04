@@ -14,7 +14,9 @@
                 {"@": "urlAddresses"},
                 {"@": "contactForms"},
                 {"@": "images"},
-                {"@": "profiles"}
+                {"@": "profiles"},
+                {"@": "keyPerformanceIndicators"},
+                {"@": "performanceIndicatorMeasurements"}
             ],
             "objectDescriptorModule": {
                 "%": "./party.mjson"
@@ -170,5 +172,37 @@
     },
     "ProfileDescriptor": {
         "object": "./profile.mjson"
+    },
+    "keyPerformanceIndicators": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "keyPerformanceIndicators",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "PartyPerformanceIndicatorDescriptor"
+            },
+            "inversePropertyName": "party",
+            "description": "The party's board: the performance indicators it treats as key, with their order, visibility, and the party's own performance target, success criteria and warning criteria."
+        }
+    },
+    "PartyPerformanceIndicatorDescriptor": {
+        "object": "./party-performance-indicator.mjson"
+    },
+    "performanceIndicatorMeasurements": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "performanceIndicatorMeasurements",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "PartyPerformanceIndicatorMeasurementDescriptor"
+            },
+            "inversePropertyName": "subject",
+            "description": "Measurements of performance indicators whose subject is this party, whether or not the party lists the indicator."
+        }
+    },
+    "PartyPerformanceIndicatorMeasurementDescriptor": {
+        "object": "./party-performance-indicator-measurement.mjson"
     }
 }

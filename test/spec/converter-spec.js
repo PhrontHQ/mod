@@ -57,10 +57,13 @@ describe("converter-spec", function () {
         trimConverter = TrimConverter;
         invertConverter = InvertConverterSingleton;
         numberConverter = new NumberConverter();
+        // NumberConverter now formats for Locale.userLocale; these expectations are en-US.
+        numberConverter.locale = "en-US";
         numberConverter.shorten = true;
         bytesConverter = new BytesConverter();
         dateConverter = new DateConverter();
         currencyConverter = new CurrencyConverter();
+        currencyConverter.locale = "en-US";
         currencyConverter.shorten = true;
 
         dateConverter = new DateConverter();

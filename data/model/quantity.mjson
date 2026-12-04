@@ -1,0 +1,239 @@
+{
+    "root": {
+        "prototype": "core/meta/module-object-descriptor",
+        "values": {
+            "name": "Quantity",
+            "description": "A quantity (VIM 1.1): a value with a unit, typed by a quantity type. Quantity types (VIM 1.2, e.g. Length, Speed, Ratio) are prototype instances of this same class, reached through 'type'. Derived types carry a composition of base types (dimensional algebra, VIM 1.7). Replaces PhysicalQuantity and PhysicalDimension.",
+            "propertyDescriptors": [
+                {
+                    "@": "identifier"
+                },
+                {
+                    "@": "name"
+                },
+                {
+                    "@": "value"
+                },
+                {
+                    "@": "type"
+                },
+                {
+                    "@": "unit"
+                },
+                {
+                    "@": "ownPossibleUnits"
+                },
+                {
+                    "@": "possibleUnits"
+                },
+                {
+                    "@": "wholeNumbers"
+                },
+                {
+                    "@": "composition"
+                },
+                {
+                    "@": "canonicalValue"
+                },
+                {
+                    "@": "typeInstances"
+                }
+            ],
+            "validationRules": [
+                {
+                    "@": "unitInPossibleUnitsRule"
+                },
+                {
+                    "@": "prototypeHasNoValueRule"
+                }
+            ],
+            "objectDescriptorModule": {
+                "%": "./quantity.mjson"
+            },
+            "exportName": "Quantity",
+            "module": {
+                "%": "./quantity"
+            },
+            "object": {
+                "@": "QuantityPrototype"
+            },
+            "parent": {
+                "@": "DataObjectDescriptor"
+            }
+        }
+    },
+    "QuantityPrototype": {
+        "object": "./quantity"
+    },
+    "DataObjectDescriptor": {
+        "object": "data/model/data-object.mjson"
+    },
+    "UnitDescriptor": {
+        "object": "./unit.mjson"
+    },
+    "QuantityCompositionEntryDescriptor": {
+        "object": "./quantity-composition-entry.mjson"
+    },
+    "identifier": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "identifier",
+            "valueType": "string",
+            "isSearchable": true,
+            "description": "Stable, code-friendly name of a quantity type, e.g. 'length', 'speed'. Used as the axis key of base types in the algebra. Usually unset on quantity values."
+        }
+    },
+    "name": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "name",
+            "valueType": "string",
+            "isLocalizable": true,
+            "cardinality": 1,
+            "description": "User-facing name, e.g. 'Length' for a quantity type."
+        }
+    },
+    "value": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "value",
+            "valueType": "number",
+            "cardinality": 1,
+            "description": "The magnitude, in 'unit'. Unset on quantity types (prototypes carry no operational data)."
+        }
+    },
+    "type": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "type",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "root"
+            },
+            "inversePropertyName": "typeInstances",
+            "description": "The quantity type of this quantity (e.g. Length), or for a type, the type it specializes (e.g. Scrap rate -> Ratio). Unset only on root base types."
+        }
+    },
+    "typeInstances": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "typeInstances",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "root"
+            },
+            "inversePropertyName": "type",
+            "description": "Quantities and quantity types whose type is this one."
+        }
+    },
+    "unit": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "unit",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "UnitDescriptor"
+            },
+            "description": "The unit 'value' is expressed in. Must be in the type's possibleUnits."
+        }
+    },
+    "ownPossibleUnits": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "ownPossibleUnits",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "UnitDescriptor"
+            },
+            "description": "On quantity types: hand-curated whitelist of units this type adds. Each unit's composition must match the type's."
+        }
+    },
+    "possibleUnits": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "possibleUnits",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "UnitDescriptor"
+            },
+            "isSerializable": false,
+            "readOnly": true,
+            "description": "Derived: ownPossibleUnits merged along the type chain."
+        }
+    },
+    "wholeNumbers": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "wholeNumbers",
+            "valueType": "boolean",
+            "description": "Value domain, not presentation: true if values are integers (e.g. Count). A QuantityToStringConverter shows them with no decimals unless its numberConverter's decimals is set."
+        }
+    },
+    "composition": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "composition",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "QuantityCompositionEntryDescriptor"
+            },
+            "inversePropertyName": "derivedType",
+            "description": "Dimensional algebra (VIM 1.7) of a derived type: (base type, exponent) pairs, e.g. Speed = [{Length, 1}, {Time, -1}]. Empty on base types. Reading it returns this type's own entries, else its type's. Ratio is seeded as [{Count, 1}, {Count, -1}], i.e. the zero vector."
+        }
+    },
+    "canonicalValue": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "canonicalValue",
+            "valueType": "number",
+            "readOnly": true,
+            "description": "'value' converted to the canonical unit of its vector (conversion factor 1). Stored as the 'Canonical' embedded column, computed by the worker in SQL; never trusted from the client."
+        }
+    },
+    "unitInPossibleUnitsRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "unitInPossibleUnits",
+            "message": "The unit isn't one of the units allowed for this quantity type.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "unitInPossibleUnitsCriteria"
+            }
+        }
+    },
+    "unitInPossibleUnitsCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!unit || !type || type.possibleUnits.length == 0 || type.possibleUnits.has(unit)"
+        }
+    },
+    "prototypeHasNoValueRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "prototypeHasNoValue",
+            "message": "A quantity type can't have a value.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "prototypeHasNoValueCriteria"
+            }
+        }
+    },
+    "prototypeHasNoValueCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!isType || value == null"
+        }
+    }
+}
