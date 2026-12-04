@@ -32,6 +32,13 @@ https://github.com/unicode-cldr/cldr-core/blob/master/availableLocales.json
 
 */
 
+/**
+ * Keys of the options accepted by Locale.withIdentifier / initWithIdentifier,
+ * following Intl.Locale's options.
+ * @private
+ */
+var LOCALE_OPTION_KEYS = ["calendar", "caseFirst", "collation", "hourCycle", "numberingSystem", "numeric"];
+
 
 /**
     Locale
@@ -77,18 +84,28 @@ var Locale = exports.Locale = Montage.specialize({
     /**
      * initializes a new calendar locale by a given identifier.
      *
-     * TODO: don't loose info about options....
-     *
      * @function
      * @param {String} localeIdentifier The module id of the HTML page to load.
      * @param {Object} options          An object that contains configuration for the Locale. Keys are Unicode locale tags,
-     *                                  values are valid Unicode tag values.
+     *                                  values are valid Unicode tag values: calendar, caseFirst, collation,
+     *                                  hourCycle, numberingSystem, numeric.
      *
      * @returns {Locale}                a new Locale instance.
      */
     initWithIdentifier: {
         value: function(localeIdentifier, options) {
+            var i, key;
             this.identifier = localeIdentifier;
+            // FIX: options used to be ignored ("TODO: don't loose info about options"),
+            // so the calendar and numbering system passed by systemLocale were lost.
+            if (options) {
+                for (i = 0; i < LOCALE_OPTION_KEYS.length; i++) {
+                    key = LOCALE_OPTION_KEYS[i];
+                    if (options[key] !== undefined && options[key] !== null) {
+                        this[key] = options[key];
+                    }
+                }
+            }
             return this;
         }
     },
@@ -305,7 +322,8 @@ var Locale = exports.Locale = Montage.specialize({
                     month = resolvedOptions.month, /*"numeric"*/
                     year = resolvedOptions.year, /*"year"*/
                     locale = resolvedOptions.locale, /* should be equal to navigatorLocaleIdentifier */
-                    numberingSystem = resolvedOptions.year, /*"latn"*/
+                    // FIX: was resolvedOptions.year ("numeric").
+                    numberingSystem = resolvedOptions.numberingSystem, /*"latn"*/
                     timeZone = resolvedOptions.timeZone, /* "America/Los_Angeles" */
                     aLocale;
 
@@ -325,7 +343,140 @@ var Locale = exports.Locale = Montage.specialize({
         }
     },
 
+    /*
+     * User locales
+     *
+     * The locales the current user reads in, most preferred first. It's what
+     * converters (NumberConverter, QuantityToStringConverter...) and the main
+     * DataService (to pick localized strings) use when they aren't given a locale.
+     *
+     * - Default: [Locale.systemLocale].
+     * - When the logged-in user's UserIdentity is known and its locale is set:
+     *   Locale.userLocales = Locale.localesForUserIdentity(identity).
+     * - On logout: Locale.userLocales = null, which goes back to the default.
+     *
+     * Client-side only. A worker is stateless and serves many users: it must not
+     * set this. It uses the locales carried by each operation, and gives them to
+     * the converters it uses explicitly.
+     *
+     * The array is kept: setting userLocales replaces its content, so code
+     * listening to its range changes (DataService.handleUserLocalesRangeChange)
+     * keeps working. A "userLocale" property change is dispatched when the first
+     * locale changes.
+     */
 
+    _userLocales: {
+        value: undefined
+    },
+
+    /**
+     * @type {Locale[]} most preferred first; never empty.
+     */
+    userLocales: {
+        get: function () {
+            if (!this._userLocales) {
+                this._userLocales = [this.systemLocale];
+            }
+            return this._userLocales;
+        },
+        set: function (value) {
+            var locales = this.userLocales,
+                previousUserLocale = locales[0],
+                newLocales = [],
+                i, locale;
+
+            if (value && value.length) {
+                for (i = 0; i < value.length; i++) {
+                    locale = this._asLocale(value[i]);
+                    if (locale && !this._containsLocale(newLocales, locale)) {
+                        newLocales.push(locale);
+                    }
+                }
+            }
+            if (!newLocales.length) {
+                newLocales.push(this.systemLocale);
+            }
+
+            this._dispatchBeforeUserLocaleChangeIfNeeded(previousUserLocale, newLocales[0]);
+            locales.splice.apply(locales, [0, locales.length].concat(newLocales));
+            this._dispatchUserLocaleChangeIfNeeded(previousUserLocale, newLocales[0]);
+        }
+    },
+
+    /**
+     * The user's preferred locale: the first of userLocales.
+     * @type {Locale}
+     */
+    userLocale: {
+        get: function () {
+            return this.userLocales[0];
+        }
+    },
+
+    /**
+     * The locales for a user identity: its locale first if set, then the system locale.
+     *
+     * @function
+     * @param {UserIdentity} userIdentity
+     * @returns {Locale[]}
+     */
+    localesForUserIdentity: {
+        value: function (userIdentity) {
+            var locales = [],
+                identityLocale = userIdentity ? this._asLocale(userIdentity.locale) : null,
+                systemLocale = this.systemLocale;
+            if (identityLocale) {
+                locales.push(identityLocale);
+            }
+            if (!this._containsLocale(locales, systemLocale)) {
+                locales.push(systemLocale);
+            }
+            return locales;
+        }
+    },
+
+    /**
+     * A Locale for a Locale or an identifier string.
+     * @private
+     */
+    _asLocale: {
+        value: function (value) {
+            if (!value) {
+                return null;
+            }
+            if (typeof value === "string") {
+                return this.withIdentifier(value);
+            }
+            return value;
+        }
+    },
+
+    _containsLocale: {
+        value: function (locales, locale) {
+            for (var i = 0; i < locales.length; i++) {
+                if (locales[i] === locale || locales[i].identifier === locale.identifier) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    },
+
+    _dispatchBeforeUserLocaleChangeIfNeeded: {
+        value: function (previous, next) {
+            if (previous !== next && typeof this.dispatchBeforeOwnPropertyChange === "function") {
+                this.dispatchBeforeOwnPropertyChange("userLocale", previous);
+            }
+        }
+    },
+
+    _dispatchUserLocaleChangeIfNeeded: {
+        value: function (previous, next) {
+            if (previous !== next && typeof this.dispatchOwnPropertyChange === "function") {
+                this.dispatchOwnPropertyChange("userLocale", next);
+            }
+        }
+    },
 
     /**
      * Creates a new locale specified by a given identifier.
