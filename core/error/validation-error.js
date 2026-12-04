@@ -1,3 +1,4 @@
+const ValidationRule = require("../meta/validation-rule").ValidationRule;
 /**
  * Represents a single validation failure.
  * This object is created when a ValidationRule fails.
@@ -21,5 +22,21 @@ exports.ValidationError = class ValidationError {
         this.message = message;
         this.rule = rule;
         return this;
+    }
+
+    /**
+     * The severity of the rule that failed: "error" or "warning".
+     * @type {string}
+     */
+    get severity() {
+        return (this.rule && this.rule.severity) || ValidationRule.Severity.Error;
+    }
+
+    /**
+     * True when the failure shouldn't prevent saving.
+     * @type {boolean}
+     */
+    get isWarning() {
+        return this.severity === ValidationRule.Severity.Warning;
     }
 };

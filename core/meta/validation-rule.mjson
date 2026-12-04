@@ -87,6 +87,23 @@
             "helpKey": ""
         }
     },
+    "validation_rule_severity": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "severity",
+            "objectDescriptor": {
+                "@": "root"
+            },
+            "cardinality": 1,
+            "mandatory": false,
+            "denyDelete": false,
+            "readOnly": false,
+            "valueType": "string",
+            "enumValues": ["error", "warning"],
+            "defaultValue": "error",
+            "helpKey": "error: the object is invalid and isn't saved. warning: the object is saved, and the failure is reported."
+        }
+    },
     "root": {
         "prototype": "core/meta/module-object-descriptor",
         "values": {
@@ -107,6 +124,9 @@
                 },
                 {
                     "@": "validation_rule_hints"
+                },
+                {
+                    "@": "validation_rule_severity"
                 }
             ],
             "propertyDescriptorGroups": {
@@ -125,6 +145,9 @@
                     },
                     {
                         "@": "validation_rule_hints"
+                    },
+                    {
+                        "@": "validation_rule_severity"
                     }
                 ]
             },
