@@ -33,6 +33,7 @@ const ValidationRule = exports.ValidationRule = class ValidationRule extends Tar
 
     static {
         Montage.defineProperties(this.prototype, {
+            Severity: { value: Severity },
             _validationProperties: { value: null },
             _owner: { value: null },
             _message: { value: "" },
