@@ -7,7 +7,8 @@
                 "owner": {
                     "values": {
                         "element": {"#": "owner"},
-                        "visualStyle": {"@": "visualStyle"}
+                        "visualStyle": {"@": "visualStyle"},
+                        "modal": {"@": "pillarControlsModal"}
                     }
                 },
                 "pillarSelector": {
@@ -39,7 +40,13 @@
                         "label": "Pillar Controls",
                         "visual": "../assets/filter.svg",
                         "visualPosition": "start"
-                    }
+                    },
+                    "listeners": [
+                        {
+                            "type": "action",
+                            "listener": { "@": "owner" }
+                        }
+                    ]
                 },
                 "controlCenterTitle": {
                     "prototype": "ui/text.mod",
@@ -62,6 +69,27 @@
                         "content": {"<-": "@owner.controlCenterOptions"},
                         "avoidsEmptySelection": true,
                         "allowsMultipleSelection": true
+                    }
+                },
+                "pillarControlsModal": {
+                    "prototype": "ui/modal-overlay.mod",
+                    "values": {
+                        "element": {"#": "pillarControlsModal"}
+                    }
+                },
+                "pillarControlsTitle": {
+                    "prototype": "ui/text.mod",
+                    "values": {
+                        "element": {"#": "pillarControlsTitle"},
+                        "value": "Pillar Controls"
+                    }
+                },
+                "pillarControlsClose": {
+                    "prototype": "ui/button.mod",
+                    "values": {
+                        "element": {"#": "pillarControlsClose"},
+                        "displayOption": "visualOnly",
+                        "visual" ""
                     }
                 }
             }
@@ -94,6 +122,18 @@
                     </div>
                 </div>
                 <div data-mod-id="pillarControls" class="ModTestStage-pillarControls"></div>
+            </div>
+            <div data-mod-id="pillarControlsModal" class="ModTestStage-pillarControlsModal">
+                <div class="ModTestStage-rowSection">
+                    <div data-mod-id="pillarControlsTitle" class="ModTestStage-pillarControlsTitle"></div>
+                    <div data-mod-id="pillarControlsClose" class="ModTestStage-pillarControlsClose"></div>
+                </div>
+                <div class="ModTestStage-rowSection">
+
+                </div>
+                <div class="ModTestStage-rowSection">
+
+                </div>
             </div>
         </div>
     </body>
