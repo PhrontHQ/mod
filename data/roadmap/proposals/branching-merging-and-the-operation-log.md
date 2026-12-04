@@ -1,0 +1,560 @@
+# 3. Branching, Merging and the Operation Log
+
+Status: draft v4.2 for internal review
+Changes since v4.1: client-side considerations (§5.6); PostgreSQL 18+ as the target (§3.3); an explanatory query if branches can ever be moved (§5.1).
+
+Changes since v3:
+- The branch hierarchy is stored as an `ltree` path (§3.3).
+- The branch travels as a `DataOperation` property, like `locales` (§5.5).
+- The operation carries the branch's **path**. The SQL generator builds the fallback from it, and the path is checked as one more criterion in that SQL, like access control (§5.1).
+
+Earlier (v3): nested branches from the start; a UUID identity with a separate name; generic effective-row SQL for any number of layers.
+
+Depends on: **1** Three-state values and layered lookups (branches = the top layers); **1.2** Read results with included objects; **2** Type inheritance in PostgreSQL
+Builds on: `DataObject.lastDataOperation` (column `lastDataOperationId`), and recording every data operation in the database
+
+---
+
+## 1. Goals and scope
+
+- **A branch** is a logical workspace: objects are created, changed and deleted inside it without affecting its parent.
+- **Branches can have branches.** Every branch has one parent: main, or another branch.
+- **Reading in a branch** returns, for each property, the value from the nearest layer that knows it (the branch, then its parent, …, then main), seamlessly, in queries too.
+- **Merging** applies a branch's changes to its **parent**, detecting conflicts **per property** using `lastDataOperationId` and the recorded data operations.
+- **Depth** is unlimited in the design. A policy can cap it (B8): people find deep nesting hard to reason about.
+- **Not in scope yet:** element-level merging of to-many arrays and key-level merging of merged maps (§8.6).
+
+---
+
+## 2. Model: delegation with a floating base
+
+Branches are **layers** above main (document 1, §3), with the same rules as type inheritance:
+
+- **Writes in a branch go to that branch only** (L2).
+- **Properties a branch hasn't written show its parent's *current* value**, which may itself come from the parent's parent, and so on down to main (L3). This is delegation, like a chain of `Object.create()`, not copy-on-write.
+- **A known null in a branch stops the lookup** (L1).
+- **Writing `undefined` in a branch** means "no value of my own": the property follows the parent again.
+
+**Floating base.** A branch reads its parent as it is now, not as it was when the branch was created:
+
+| | Floating base (chosen) | Fixed base |
+| --- | --- | --- |
+| On Tuesday, main changes `InvitedIn` from 15 to 20 min; no branch touched it. A branch (or a branch of a branch) shows… | **20** | 15 |
+| Needs | nothing: fall back to the parent's current rows | the parent as of a past time, on every query in the branch |
+
+Conflicts are therefore only possible on properties **both** a branch and its ancestors changed. They are detected at merge time (§8).
+
+---
+
+## 3. The `Branch` object
+
+### 3.1 Properties
+
+| Property | Column | Meaning |
+| --- | --- | --- |
+| `id` | `id uuid` (primary key) | Identity. Referenced by every row's `"branchId"` and by the log |
+| `name` | `name text` | What people use (§3.2) |
+| `description` | | Shown to people |
+| `parentBranch` | `"parentBranchId" uuid` | `NULL` only for main |
+| `path` | `path ltree` | Root-first path of branch ids, ending with this branch's own id (`<main>.<parent>.<this>`). Set when the branch is created; gives a query its layers in one lookup (§5.1), and the tree queries of §3.3 |
+| `scope` | `"scopeId" uuid` | Where names must be unique, e.g. the organization or application (B9) |
+| `creator` | | The identity that created it |
+| `existenceTimeRange` | | From creation until merged or abandoned |
+| `status` | | `open` → `merging` → `merged`, or `abandoned` |
+| `mergeDataOperation` | | The data operation that merged it |
+
+- **Main is a `Branch` row** with a well-known id (the nil UUID, `00000000-0000-0000-0000-000000000000`) and the name `main`. Every row's `"branchId"` then refers to a real `Branch`. A reserved value is acceptable here because it's a key, not a data value.
+- **`Branch` itself is not branchable.** Its rows always live in main.
+- Access policies decide who can read, write in, merge and branch from a branch (B5).
+
+### 3.2 Identity: UUID, with a name for people
+
+| | Name as the key | **UUID as the key, name as a property** (chosen) |
+| --- | --- | --- |
+| Renaming | Rewrites every row in every table that references the branch, plus the log | Changes one column of one `Branch` row |
+| Reusing a name after a merge or abandon | The log can't tell the old branch from the new one | Each branch keeps its own id in the history |
+| Uniqueness | Names collide across organizations or applications | Global; names only need to be unique within a scope |
+| Size, in every row's key and index | Variable: often 20–40 bytes | 16 bytes, fixed |
+| Generated by | People | The client, like every other mod object id |
+| In URLs and APIs | Readable, but reveals what people are working on | Opaque; the name is resolved to the id at the edge |
+| Fit with the rest of the model | Unlike every other object | Like every other object |
+
+**What people use is the name, as in git.** In git, a branch name is a movable label pointing to commits, and history refers to commits, not to names. Here, the `Branch` row plays the role of the label's target: the name is what people type and see, the id is what rows and the log refer to.
+
+```sql
+-- names unique among the live branches of a scope; reusable once a branch is merged or abandoned
+CREATE UNIQUE INDEX "Branch_scope_name_open" ON "Branch" ("scopeId", name)
+  WHERE status IN ('open', 'merging');
+```
+
+- APIs and URLs may accept a name. It is resolved to the id once, and operations carry the id (the operation's `branch`, §5.5).
+- Hierarchical names such as `practice-a/new-windows` are just labels. The hierarchy that matters is `parentBranch`.
+
+### 3.3 Storing the hierarchy: `ltree`
+
+```sql
+CREATE EXTENSION IF NOT EXISTS ltree;    -- a "trusted" extension: a database owner can install it, no superuser needed
+-- "Branch".path, e.g. '00000000-0000-0000-0000-000000000000.6f1c….a92e…'
+CREATE INDEX "Branch_path" ON "Branch" USING gist (path);
+```
+
+- **Labels are the branch ids, as they are.** We target PostgreSQL 18+, which allows hyphens in labels. Labels may be up to 1000 characters.
+- **Root-first, ending with the branch itself.** Main's path is its own id.
+- **What it gives:**
+
+| Need | With `ltree` |
+| --- | --- |
+| A branch's layers, nearest first (every read in a branch) | the labels of `path`, reversed (§5.1) |
+| Open descendants of B (lifecycle, §8.5) | `path <@ B.path AND id <> B.id AND status IN ('open', 'merging')`, using the GiST index |
+| Depth (policy B8) | `nlevel(path) - 1` |
+| Common ancestor of two branches (comparisons, moving a branch) | `lca(a.path, b.path)` |
+| Moving a branch and its subtree (B6) | for B and each descendant: `newParent.path || subpath(path, nlevel(B.path) - 1)` |
+
+- **Compared with a `uuid[]` of ancestors:** a `uuid[]` with a GIN index answers the first three needs too, without an extension or a conversion. `ltree` adds `lca`, subtree rewrites and path patterns. It also fits other hierarchies (organization trees, `traverse{parent}`), so mod could use one representation for every materialized path.
+- **Cost:** the extension, and turning the labels into a `uuid[]` once per query (§5.1), on a single row.
+
+---
+
+## 4. Storage: one table per class
+
+### 4.1 Primary key `(id, "branchId")`
+
+```sql
+CREATE TABLE "Event" (
+  id                       uuid  NOT NULL,
+  "branchId"               uuid  NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',  -- main
+  "branchRowState"         text,                -- NULL on main rows; 'changed' | 'created' | 'deleted' on branch rows
+  -- … property columns, as today …
+  "knownNullProperties"    jsonb,               -- document 1, §5
+  "baseDataOperationIds"   jsonb,               -- branch rows only (§6.2)
+  "lastDataOperationId"    uuid,
+  "objectDescriptorId"     uuid,
+  PRIMARY KEY (id, "branchId") INCLUDE ("type")  -- document 2's covering primary key, with the branch added
+);
+```
+
+- **Each row carries only the id of the one branch it belongs to** (16 bytes), never a path. The hierarchy lives only in `"Branch".path` (§3.3).
+- **Main rows** have `"branchId"` = main and are exactly today's rows.
+- **Branch rows are sparse.** They hold only the properties written in that branch. A column that is `NULL` without a marker key means "not changed in this branch", so it falls through to the parent. These are the same three states as any layer (document 1).
+- **Row states of branch rows:**
+
+| `branchRowState` | Meaning |
+| --- | --- |
+| `changed` | The object exists in an ancestor (the parent, …, or main); this branch overrides some properties |
+| `created` | The object was created in this branch; all its values are in this row (until a descendant overrides them) |
+| `deleted` | A tombstone: the object is hidden in this branch and its descendants |
+
+### 4.2 Recommended: partition by branch
+
+```sql
+CREATE TABLE "Event" ( … as above … ) PARTITION BY LIST ("branchId");
+CREATE TABLE "Event__main"     PARTITION OF "Event" FOR VALUES IN ('00000000-0000-0000-0000-000000000000');
+CREATE TABLE "Event__branches" PARTITION OF "Event" DEFAULT;
+```
+
+- **Queries name one table, `"Event"`.** Partitions are invisible to mod's SQL generator.
+- **Main stays physically as it is.** A query with `"branchId" = $main` is pruned to the main partition, including when `$main` is a parameter (pruning at execution time).
+- **Branch rows of every branch, at every depth, share a small partition**, with indexes on `("branchId", id)` and on `("branchId", <column>)` for foreign keys used by inverse relationships and for frequently filtered columns.
+
+### 4.3 Consequences of the composite key
+
+| Area | Change |
+| --- | --- |
+| mod mapping | The object's primary key stays `id`. The branch comes from the operation's context (§5.5). The SQL generator adds `"branchId"` to every statement. |
+| Every generated query | Must constrain `"branchId"`: `= $main` for main reads, or the effective-row pattern (§5) in a branch. **Hand-written SQL** (reports, scripts) must do the same, or it will see branch rows. |
+| Unique constraints | Include `"branchId"` (unique per layer). Uniqueness across the effective rows of a branch is checked by mod (B4). |
+| Database foreign keys | `id` alone is no longer unique, so foreign key constraints to `(id)` can't be declared. Referential integrity is enforced by mod. |
+| Size | Main rows and main's primary key index gain 16 bytes per row for `"branchId"`. |
+| Migration of an existing table | Add `"branchId"` with the main default (metadata-only); rebuild the primary key as `(id, "branchId")`. With partitioning: add `CHECK ("branchId" = '0000…')`, then attach the existing table as the main partition, so no rows are rewritten or scanned. |
+
+---
+
+## 5. Reading in a branch
+
+### 5.1 Layers
+
+A branch's **layers** are the branch itself, then its ancestors, nearest first, ending with main:
+
+They come from the branch's `path`, **which the operation carries** (§5.5): its labels, reversed.
+
+- **The SQL generator knows the layers when it builds the statement**, so it specializes it:
+
+| The operation's branch | Generated SQL |
+| --- | --- |
+| none (main) | today's SQL, plus `"branchId" = $main`: no branch logic at all |
+| depth 1–2 | one self-join per layer, nearest first (the alternative form in §5.2) |
+| deeper | the `GROUP BY` form of §5.2, with the layers as constants, so partitions are pruned when the query is planned |
+
+- **The path is part of the criteria.** The worker never reads the `Branch` row to generate SQL. The worker adds access control to the operation's criteria, and the path becomes one more criterion, turned into SQL with the rest:
+  ```sql
+  … AND EXISTS (SELECT 1 FROM "Branch" b
+                WHERE b.id = $branch AND b.path = $path::ltree /* AND the access criteria on Branch */)
+  ```
+  - The database evaluates it while executing the statement: a primary-key lookup on a small table.
+  - Like the access criteria, it is part of every statement the operation generates, including each subquery of a streamed read (document 1.2).
+- **If the path doesn't match, or access was revoked:**
+  - reads return no rows;
+  - writes affect no rows; the worker sees that from the row count, and the transaction fails.
+- **Why the check is needed:** a path that isn't the branch's would read through the wrong layers, and, when writing, record bases pointing to the wrong layers.
+- **Paths don't change as long as branches can't be moved (B6).** A branch's ancestors are fixed when it's created, and a parent can't be merged or abandoned while it has open children. A mismatch can then only come from a client sending a path that isn't its branch's, and an empty read is the right outcome for that.
+- **If moving branches is ever supported,** a stale path would make a read look empty rather than fail. The worker then runs an explanatory query **only when a read in a branch returns nothing**. It compares the path with `Branch.path` and reports a stale path as an error, so the client refreshes its `Branch` and retries. Empty reads in branches should be rare enough for this to cost little.
+- **Merges never use a client-supplied path**: detection and merging read `Branch.path` from the table (§8).
+
+### 5.2 Effective rows and values, for any depth
+
+Each property takes its value from the **nearest layer that knows it**. An object exists if the nearest row that decides existence is a main row or a `created` row, not a `deleted` one. `changed` rows don't decide existence.
+
+```sql
+WITH layers AS (
+  SELECT branch_id, depth
+  FROM   unnest($layerIds::uuid[]) WITH ORDINALITY AS l(branch_id, depth)      -- 1 = the branch itself
+)
+SELECT r.id,
+       -- one pair of expressions per property:
+       (array_agg(r.col ORDER BY l.depth)
+          FILTER (WHERE r.col IS NOT NULL OR coalesce(r."knownNullProperties" ? 'col', false)))[1]   AS col,
+       (array_agg(coalesce(r."knownNullProperties" ? 'col', false) ORDER BY l.depth)
+          FILTER (WHERE r.col IS NOT NULL OR coalesce(r."knownNullProperties" ? 'col', false)))[1]   AS "col_isKnownNull"
+FROM   "Event" r
+JOIN   layers l ON l.branch_id = r."branchId"
+WHERE  r.id = ANY($ids)                                   -- or the candidate set of §5.3
+GROUP  BY r.id
+HAVING (array_agg(coalesce(r."branchRowState", 'main') ORDER BY l.depth)
+          FILTER (WHERE r."branchRowState" IS DISTINCT FROM 'changed'))[1] IN ('main', 'created');
+```
+
+- **Any depth, one shape of SQL.** The number of layers is only the length of `$layerIds`.
+- **Main reads don't use this.** They stay `WHERE "branchId" = $main`.
+- **Effective marker:** the `…_isKnownNull` columns rebuild `"knownNullProperties"` for the result (document 1, §5.3).
+- **Precedence examples:**
+  - A `deleted` row in a parent hides the object in all its descendants, unless a nearer descendant re-creates it (a `created` row is nearer).
+  - A `changed` row whose ancestors have all lost the object (deleted in main, say) leaves nothing that decides existence, so the object is hidden. It is reported as a conflict at merge (§8.2).
+- **Alternative for shallow branches:** one self-join per layer, with `CASE` nearest-first. It's simpler to read for depth 1–2. The generator can choose between the two forms; benchmark both (§11.3).
+
+### 5.3 Filters that can use indexes
+
+Use **candidates, then verify**:
+
+1. **Candidates:** ids of rows, at any layer, whose **own** value matches the predicate. Each layer uses its own index: main's index on the main partition, `("branchId", col)` on the branches partition.
+   ```sql
+   SELECT id FROM "Event" WHERE "branchId" = ANY($layerIds) AND "startDate" >= $from
+   ```
+2. **Verify:** resolve the candidates' effective rows (§5.2) and keep those whose **effective** value matches.
+
+This is complete, because an object's effective value comes from one of its rows, and that row matches on its own value. Verification drops objects where a nearer layer overrides the matching value.
+
+- **Predicates on unknown values** (`isUndefined` on `col`, document 1, §6.3) take their candidates from the rows that decide existence (main rows and `created` rows) whose `col` is unknown.
+- **Inherited values** (document 2, §6): compute `$matchingTypeIds` from the **effective** prototypes, then use the effective `type` in the verify step.
+
+### 5.4 Relationships, types and fetching
+
+- **To-many relationships through inverse foreign keys** (`event.participations`) are filters on the related class's effective foreign key. A participation added in a branch is a `created` row. One removed is a `deleted` row. One moved to another event is a `changed` row with a new `"event"`.
+- **Types:** effective rows first, then type resolution on effective objects. Prototypes can be changed in any branch. `traverse{type}` follows effective `type` values.
+- **Reads (document 1.2)** work unchanged in a branch. Every subquery uses effective rows.
+- **Origins:** data from origins is written to main only. In a branch, unknown falls through the layers to main, then to the origin.
+
+### 5.5 Where the branch travels: a `DataOperation` property, like `locales`
+
+The current branch is a context for every operation, in the same way as `locales`:
+
+| | `locales` (today) | `branch` (proposed) |
+| --- | --- | --- |
+| On `DataOperation` | `locales` | `branch` |
+| Set by | `RawDataService.handleRead`: `readOperation.locales = self.userLocales` | the same place: `readOperation.branch = query.branch`, which defaults to the branch of the query's data context (§5.6.3); transactions carry it too |
+| Serialized as | the locales' identifiers (strings), not `Locale` objects | the branch's `path` as a string (`<main>.<A>.<B>`): the branch's own id is its last label, so one property says both which branch and which layers |
+| Used by the PostgreSQL service to | generate the fallback across locales for localized values (`COALESCE`) | generate the fallback across the branch's layers (§5.2), and direct writes to the branch's rows (§6) |
+| Absent means | the default locale | main |
+
+- **The client knows the path of its current branch**, because it holds the `Branch` object. The worker builds the fallback SQL directly from it, and the path is checked as one more criterion in that SQL, like access control (§5.1).
+- **Same principle, one caveat for locales.** Both are layered lookups (document 1, §3). For branches, the fallback must test whether a layer *knows* the value rather than use `COALESCE`, because a branch can deliberately clear a value (a known null). If a localized value can be deliberately empty in a more specific locale, the locale fallback has the same issue. Worth checking.
+- **In the client, objects belong to a branch.** See §5.6.
+
+### 5.6 The client: objects, snapshots and branches
+
+#### 5.6.1 Identity
+
+- The same id can have different values in different branches, so **an object in memory is an object in one branch**. The branch is part of its `DataIdentifier`: two branches means two identifiers, two objects and two snapshots.
+- **Objects in main keep the identifiers they have today**, with no branch part, so nothing changes for applications that don't use branches.
+- **An object's branch never changes.** Looking at the same object in another branch means getting that branch's object.
+
+#### 5.6.2 Relationships stay in their branch
+
+- When mapping raw data, **converters resolve foreign keys to objects in the same branch** as the object being mapped. An event in B points to B's location object, even if B hasn't changed that location (its values then come from main, through B's layers).
+- **Lazy fetches follow the object's branch**, not a global setting. A property fetched from an object in B is read in B (document 1.2).
+- Objects of different branches are never related in memory. Assigning main's object to a property of an object in B resolves to B's object with the same id.
+
+#### 5.6.3 Several branches in one app
+
+Goal: **different sections of the same app work on different branches at the same time**, e.g. an editor working on a draft branch next to a live view of main.
+
+- The current branch therefore can't be only a global `mainService.currentBranch`. **Each section has a data context carrying its branch** (API open: B12).
+- Queries created in a section take its branch (`query.branch`). `handleRead` copies it to `readOperation.branch`, as a path (§5.5). The default is main.
+- Objects created in a section belong to its branch.
+- Lazy fetches follow the object's branch (§5.6.2), so a section never pulls another branch's data by accident.
+- Two sections showing the same object in different branches see two different objects, by design.
+
+#### 5.6.4 Snapshots stay flat, per object and branch
+
+- **A snapshot records what was fetched**: the object's effective values in its branch, whichever layer supplied them. The client doesn't need to know which layer each value came from.
+- **Saving works unchanged.** A change is a difference between the object and its snapshot. Every difference is written to the branch's rows as an override (§6.1).
+- **The worker records bases itself** on first write (§6.2), from the rows that supply the values. The client never handles bases.
+- **Reverting to the parent's value** is writing `undefined` (§6.1), and the worker clears the override. That needs no layer knowledge either.
+- Consequences:
+  - **Setting a property to the value it already shows is not a change**, so nothing is written, and the property keeps following the parent. "Pinning" an inherited value, so later changes in the parent don't affect it, would need an explicit action (B14).
+  - **Inherited values in memory go stale when a parent changes**, like any fetched value today (no push).
+- **When a UI needs to show what a branch overrides** (an editor marking overridden values, a diff, a merge preview), the read can ask for it. The worker then returns the properties written in the branch's own row, as metadata next to the raw data, not in the snapshot (B14).
+
+#### 5.6.5 Saving
+
+- **A transaction works in one branch**, carried by its operations' `branch` property.
+- **If changes in memory belong to several branches** (several sections), `saveChanges` sends one transaction per branch. They are not atomic across branches (B13).
+- **After a merge**, objects of the merged branch are obsolete (the branch is closed), and the parent's objects in memory are stale: refetch them.
+
+---
+
+## 6. Writing in a branch
+
+### 6.1 Writes
+
+| Action in branch B | Rows with `"branchId" = B` |
+| --- | --- |
+| Set `p` to a value, or to `null` | Upsert B's row (`changed` if the object exists in an ancestor); set column `p` / marker key `p` (document 1, §5.3); record the base for `p` if B hasn't written `p` yet (§6.2) |
+| Set `p` to `undefined` ("follow the parent again") | Clear column `p` and marker key `p`; remove `p` from `baseDataOperationIds`. If nothing is left in a `changed` row, delete it |
+| Create an object | Insert a `created` row |
+| Delete an object created in B | Delete B's row |
+| Delete an object that exists in an ancestor | Upsert a `deleted` row; record the `@row` base |
+
+Every write is a recorded data operation carrying B's id (§7). B's row's `lastDataOperationId` is set to it.
+
+### 6.2 Recording the base
+
+When B **first** writes property `p` of an object, it records **the operation of the row that supplied the value B was looking at**. That row is the nearest ancestor layer that knows `p` (or the row that decides existence, if no layer knows `p`):
+
+```jsonc
+"baseDataOperationIds": { "arrivedWindow": "op-120", "invitedInWindow": "op-133", "@row": "op-120" }
+```
+
+- **Each property has its own base**, because B may write different properties at different times. A change in an ancestor that happened before B first wrote `p` was visible to B, so it isn't a conflict.
+- **Operation ids identify their layer**, because every recorded operation carries its branch's id (§7). A base can therefore point to the parent, a grandparent, or main.
+- **`@row`** records the base for a `deleted` row: the operation of the row that decided existence.
+- **Writing `p` again in B keeps its original base.** The person in B was looking at B's value, not at the ancestors' later changes.
+- **"Take the parent's value"** for `p` removes `p` from B's row and from the base.
+- **"Keep B's value"** after seeing a conflicting change (§8.3) updates the base to the current supplying row's operation.
+- `created` rows have no base.
+
+---
+
+## 7. The operation log
+
+### 7.1 What must be recorded
+
+Every write, to main or to any branch, is recorded as a data operation **in the same database transaction as the write**:
+
+| Per operation | Per object it changed |
+| --- | --- |
+| `id`, `type` (create / update / delete / merge / …) | `objectDescriptorId`, object `id` |
+| identity (who), time | `branchId` (main's id for main) |
+| transaction, context | **`previousDataOperationId`**: that row's `lastDataOperationId` before this write |
+| | the changed property names, with new (and previous) values; to-many changes as added and removed values |
+
+In the same transaction, the row's `lastDataOperationId` is set to the operation's `id`.
+
+Writes by origin synchronization, migrations, merges and conflict resolutions are recorded too. If a writer bypasses the log, conflict detection can no longer trust the chain (§8.1 then reports a conflict, which is the safe default).
+
+### 7.2 A chain per row, no global ordering needed
+
+`lastDataOperationId` plus `previousDataOperationId` form a **chain of operations per row**, that is per object and per layer. "What changed on this row since the base?" is a walk back along that row's chain until the base is reached. It doesn't depend on clocks or commit order across objects.
+
+### 7.3 Other uses, and retention
+
+- **History and context:** who changed what, when, in which branch, together with what else in the same transaction. This is system time, as distinct from valid time (`existenceTimeRange`).
+- **Retention:** entries must be kept back to the oldest base referenced by any open branch.
+- **Indexing:** the per-object change records are keyed by (operation `id`, object `id`), which is what walking the chain needs.
+- **Existing operation types:** `DataOperation` already defines `mergeOperation`, `mergeCompletedOperation`, `mergeFailedOperation`, `cancelMergeOperation` and `mergeCanceledOperation`. Merges use them.
+
+---
+
+## 8. Merging a branch into its parent
+
+### 8.1 Per-property detection
+
+Merging B into its parent P compares B's changes with **P's view**: P's own rows, then P's ancestors. P's layers come from `Branch.path` in the table, never from the client.
+
+For each `changed` row of B, and each property `p` B wrote (a non-`NULL` column or a marker key):
+
+```
+base     = B.row.baseDataOperationIds[p]
+supplier = the row that supplies p in P's view now (nearest layer of P's layers that knows p)
+current  = supplier.lastDataOperationId
+
+if current == base:                                  → clean
+if supplier is in a different layer than base's:     → changed (P, or a layer between, started or stopped overriding p)
+                                                       → conflict, unless P's view value equals B's value
+walk supplier's chain from current back to base, collecting the properties it changed
+if base isn't found in the chain:                   → conflict (log incomplete: safe default)
+if p wasn't changed:                                 → clean
+if P's view value equals B's value:                  → clean (same change on both sides)
+otherwise:                                           → conflict on p
+```
+
+The walk is usually short: it covers only operations on that one row since B first wrote `p`.
+
+### 8.2 Row-level cases
+
+| In B | In P's view since the base | Result |
+| --- | --- | --- |
+| `changed` | nothing, or only other properties | apply B's properties |
+| `changed` `p` | `p` changed too | **conflict on `p`** (unless the values are equal) |
+| `changed` | object deleted | **conflict: edited in B, deleted in P's view** |
+| `deleted` | nothing | delete in P (§8.4) |
+| `deleted` | object changed | **conflict: deleted in B, edited in P's view** |
+| `deleted` | object deleted | nothing to do |
+| `created` | n/a | create in P (check uniqueness) |
+
+Foreign keys are ordinary properties, and rows representing to-many relationships (participations, memberships) are objects with their own rows. Neither needs a special case.
+
+### 8.3 Preview and resolution
+
+- **Preview:** detection can run at any time without merging. It lists conflicts by object and property, with both values. With the log, it also shows who changed P's value, in which layer, and when.
+- **Resolving a conflict is a write in B:**
+  - **keep B's value:** update the base for `p` to the current supplier's operation;
+  - **take P's value:** remove `p` from B's row;
+  - **enter a new value:** write it, and update the base.
+- After resolution, detection reports that property clean. Resolutions are recorded operations.
+
+### 8.4 Applying a merge
+
+One transaction, using a `mergeOperation`:
+
+1. **Lock** P's rows that B's rows correspond to, and the supplier rows used in detection (`SELECT … FOR UPDATE`), in a fixed order (table, then id, then branch) to avoid deadlocks. B's status becomes `merging`.
+2. **Detect again under the lock.** If anything conflicts, roll back and answer with a `mergeFailedOperation` listing the conflicts.
+3. **Apply B's rows as writes in P:**
+
+| B's row | If P is main | If P is a branch |
+| --- | --- | --- |
+| `created` | insert a main row | insert a `created` row in P |
+| `changed` | update only the columns B wrote; merge the marker (add B's keys, remove keys for properties B set to a value) | upsert P's row (`changed`, or update P's `created` row), with the same column and marker merge |
+| `deleted` | delete the main row (or archive, B3) | if the object was created in P: delete P's row; otherwise: upsert a `deleted` row in P |
+
+   When P is a branch, each property B brings into P gets a base in P, unless P already had one: the supplier's operation that detection just validated. So P's own later merge compares against the right point.
+4. **Re-check model rules on P's resulting view:** only prototypes as types, no cycles, no dangling types (document 2, T2–T4), plus uniqueness.
+5. **Record** the merge in the log, as operations in P's layer. Set the updated rows' `lastDataOperationId` to the merge operation, with `previousDataOperationId` pointing to their previous operation.
+6. **Close B:** set status `merged`, end its `existenceTimeRange`, set `mergeDataOperation`, and delete B's rows (B2). Answer with a `mergeCompletedOperation`.
+
+### 8.5 Lifecycle rules for nested branches
+
+- **A branch with open child branches can't be merged or abandoned.** Its children must first be merged into it, abandoned, or moved to another parent (B6). Otherwise their bases would point into a layer that no longer exists.
+- **Moving a child to a new parent** (B6): the child's bases may point to operations in the old parent. Until that move is designed, detection would report those properties as conflicts (base not found), which is safe but noisy.
+- **Abandoning** a branch without children deletes its rows and sets its status to `abandoned`. The log keeps its history.
+
+### 8.6 Finer merges later
+
+- **To-many arrays (`uuid[]`):** today, both sides changing the array is a conflict. The log records to-many changes as added and removed values (the form `DataOperation` already describes, and that `recordSnapshot` applies with `addedValues` and `removedValues`). That makes element-level merging possible later.
+- **Merged maps (`mergesTypeValue`):** today a conflict is per property. Key-level merging can use the same recorded changes, per key.
+
+---
+
+## 9. Cost
+
+*d* = a branch's depth (1 for a branch of main).
+
+| Operation | Cost |
+| --- | --- |
+| Read in main | unchanged (`"branchId" = $main`, pruned to the main partition) |
+| Read in a branch | rows of up to *d* + 1 layers per object, combined in one `GROUP BY` (§5.2); filters as candidates then verify (§5.3). The branch part grows with the size of the branches, not of main |
+| Write in a branch | one upsert, plus the recorded operation; the first write of a property also resolves its supplier for the base |
+| Write in main | as today, plus the recorded operation and `lastDataOperationId` |
+| Merge preview | per row of B: find the supplier in P's view, compare operation ids, walk a chain only for objects changed on both sides |
+| Merge | one transaction: detection under lock, plus the writes in P |
+
+---
+
+## 10. Storage-layout experiment: one table per property
+
+To be implemented as an alternative strategy in `postgresql.mod`, so both layouts can be compared side by side.
+
+### 10.1 Layout
+
+```sql
+CREATE TABLE "Event_startDate" (
+  id                     uuid NOT NULL,
+  "branchId"             uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+  value                  timestamptz,            -- NULL = known null
+  "lastDataOperationId"  uuid,
+  "baseDataOperationId"  uuid,                   -- branch rows only
+  PRIMARY KEY (id, "branchId")
+);
+-- plus one existence table per class: (id, "branchId", "branchRowState", "objectDescriptorId")
+```
+
+- **The three states come built in.** No row means unknown, a row holding `NULL` means a known null, and a row with a value is a value. No marker column is needed.
+- **Branching per property is built in too.** A branch row is one property, with its own base. The nearest layer is the first row in layer order, without the `FILTER` expressions of §5.2.
+
+### 10.2 Expected trade-offs
+
+| Better | Worse |
+| --- | --- |
+| Updates write only the changed property (no whole-row rewrite) | Not columnar: each value pays a tuple header and the keys, so total storage grows |
+| Sparse properties cost nothing | Reading an object with *k* properties takes *k* index lookups |
+| Scans and aggregates over one or two properties read much less | Many joins: mind `join_collapse_limit` (8) and `geqo_threshold` (12); generate only the joins a read needs |
+| Branches and history per property | Constraints across properties can't be declared (mod enforces them) |
+
+### 10.3 Benchmarks
+
+| Workload | Exposes |
+| --- | --- |
+| Plum's appointment read (an object, its read expressions, `traverse{type}`) | cost of the extra index lookups |
+| A list filtered on one property, sorted, with a limit | index use, query plans |
+| KPI board aggregate over 1–2 properties on 1M+ rows | the narrow-scan advantage |
+| Update one property on a wide object | whole-row rewrite vs. one property row |
+| Read in a branch at depth 1, 2, 4, with 1%, 10%, 50% of rows overridden | cost of the layer lookup; `GROUP BY` form vs. one self-join per layer |
+| Merge a branch with *M* changes, into main and into a parent branch | merge and detection cost |
+| Planning time with 5, 10, 20, 40 properties requested | join-count limits |
+
+Measure p50/p95 latency, `EXPLAIN (ANALYZE, BUFFERS)` page counts, table and index sizes, and planning time. Compare today's tables, one table per class with `(id, "branchId")` (§4), and property tables (§10.1).
+
+---
+
+## 11. Testing
+
+1. **Delegation at depth:** a property no layer wrote above main shows main's current value in a branch of a branch, including after main changes it.
+2. **Nearest layer wins:** a value set in the parent shows in the child until the child sets its own; a known null in any layer stops the lookup for that layer and its descendants.
+3. **Existence:** created, changed and deleted rows at different depths appear or disappear correctly, including a child re-creating an object its parent deleted.
+4. **Filters:** candidates-then-verify gives the same objects as resolving every object, including predicates on unknown values and relationships through inverse foreign keys.
+5. **Main isolation:** every generated main query constrains `"branchId"`; with partitioning, its plan touches only the main partition.
+6. **Bases:** the first write records the supplying row's operation, at whichever depth; rewriting keeps it; "take the parent's value" removes it; resolving updates it.
+7. **Detection:** every case in §8.2, plus the supplier moving to another layer, equal values on both sides, changes to other properties only, and an incomplete log.
+8. **Merge into a parent branch:** B's changes become P's rows with bases; P's later merge into main detects main's changes since then.
+9. **Lifecycle:** merging or abandoning a branch with open children is rejected.
+10. **Merge under concurrency:** a change in P's view between preview and merge is detected under the lock; a merge with conflicts applies nothing.
+11. **Model rules after merge:** a merge that would create a type cycle or a dangling type is rejected.
+12. **Log chain:** every write, including origin synchronization and merges, extends the chain; `previousDataOperationId` always matches the previous `lastDataOperationId`.
+13. **Names:** renaming a branch changes no data rows; a name can be reused after its branch is merged; two live branches in one scope can't share a name.
+14. **Paths:** a new branch's path is its parent's path plus its own id; the layers derived from it are nearest first; open descendants are found through `<@`.
+15. **The operation's `branch`:** reads and transactions carry its path; absent means main, and the SQL generated for main has no branch logic; a path that doesn't match `Branch.path`, or a branch the identity can't read, returns no rows on reads and fails writes (no rows affected).
+16. **Identity:** the same id fetched in main and in a branch gives two objects with two snapshots; objects in main keep today's identifiers.
+17. **Relationships:** foreign keys of an object in a branch resolve to objects in the same branch, including lazy fetches.
+18. **Sections:** two sections of one app, on two branches, read and save independently; a save with changes in both sends one transaction per branch.
+19. **Flat snapshots:** an edit to an inherited value is saved as an override; setting a value equal to the inherited one writes nothing; writing `undefined` reverts to the parent.
+
+---
+
+## 12. Open questions
+
+| # | Question | Default proposed |
+| --- | --- | --- |
+| B1 | How the client's objects are scoped by branch (§5.6.1) | The branch is part of `DataIdentifier` (none for main); snapshots stay flat, per object and branch |
+| B2 | Keep or delete branch rows after a merge | Delete; the log keeps the history |
+| B3 | Deleting in main at merge: delete or archive (`archivalDate`) | Follow the class's normal delete behaviour |
+| B4 | Uniqueness: checked when writing in a branch (against effective rows), at merge, or both | Both: warn on write, enforce at merge |
+| B5 | Who can create, write in, branch from and merge branches | Access policies on `Branch`; merging requires write access to the parent |
+| B6 | Moving a child branch to another parent, and translating its bases | Not supported at first; children must be merged or abandoned before their parent is. If supported later: an explanatory query when a read in a branch returns nothing (§5.1) |
+| B7 | Partition by branch (§4.2), or a plain table with partial indexes | Partition |
+| B8 | Maximum depth | A per-application policy; no limit in the design |
+| B9 | Scope of branch-name uniqueness | The organization that owns the branch |
+| B10 | Element-level and key-level merges (§8.6) | Later, using the recorded to-many and per-key changes |
+| B12 | How a section of an app sets its branch (§5.6.3) | A data context per section, carrying its branch; queries and new objects take it |
+| B13 | Saving changes made in several branches at once (§5.6.5) | One transaction per branch; not atomic across branches |
+| B14 | Showing which properties a branch overrides, and pinning inherited values (§5.6.4) | Optional metadata in read results, requested by the read; pinning as an explicit action |
+
+Resolved: **B11**. PostgreSQL 18+ is the target, so `ltree` labels are the branch UUIDs as they are.
