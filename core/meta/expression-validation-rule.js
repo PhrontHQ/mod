@@ -48,6 +48,7 @@ exports.ExpressionValidationRule = class ExpressionValidationRule extends Valida
      */
     set validationProperties(value) {
         // Read-only, do nothing.
+        // TODO: accept explicitly declared validation properties (see _findValidationProperties).
     }
 
     /**
@@ -116,6 +117,18 @@ exports.ExpressionValidationRule = class ExpressionValidationRule extends Valida
 
     /**
      * Finds the list of property names that this validation rule depends on.
+     *
+     * WARNING: only properties that have a property descriptor on the owner are
+     * kept. A criteria that delegates its logic to a derived property without a
+     * descriptor (e.g. "formulaSyntaxError == null") yields no validation
+     * property, so its failure isn't attached to any property. Until the TODO
+     * below is done, such criteria must also read the stored property the rule
+     * is about, e.g. "!formula || formulaSyntaxError == null".
+     *
+     * TODO: let a rule declare its validation properties explicitly (e.g. a
+     * "validationProperties" value in the .mjson, honored by the setter above),
+     * and fall back to the criteria's properties only when none are declared.
+     *
      * @returns {Array<string>} An array of property names.
      */
     _findValidationProperties() {
