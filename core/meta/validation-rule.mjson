@@ -6,9 +6,6 @@
         "prototype": "core/meta/property-descriptor",
         "values": {
             "name": "name",
-            "objectDescriptor": {
-                "@": "root"
-            },
             "cardinality": 1,
             "mandatory": true,
             "denyDelete": false,
@@ -22,9 +19,6 @@
         "prototype": "core/meta/property-descriptor",
         "values": {
             "name": "objectDescriptor",
-            "objectDescriptor": {
-                "@": "root"
-            },
             "cardinality": 1,
             "mandatory": true,
             "denyDelete": false,
@@ -41,9 +35,6 @@
         "prototype": "core/meta/property-descriptor",
         "values": {
             "name": "validationProperties",
-            "objectDescriptor": {
-                "@": "root"
-            },
             "cardinality": -1,
             "mandatory": false,
             "denyDelete": false,
@@ -59,9 +50,6 @@
         "prototype": "core/meta/property-descriptor",
         "values": {
             "name": "message",
-            "objectDescriptor": {
-                "@": "root"
-            },
             "cardinality": 1,
             "mandatory": false,
             "denyDelete": false,
@@ -75,9 +63,6 @@
         "prototype": "core/meta/property-descriptor",
         "values": {
             "name": "hints",
-            "objectDescriptor": {
-                "@": "root"
-            },
             "cardinality": -1,
             "mandatory": false,
             "denyDelete": false,
@@ -91,16 +76,13 @@
         "prototype": "core/meta/property-descriptor",
         "values": {
             "name": "severity",
-            "objectDescriptor": {
-                "@": "root"
-            },
             "cardinality": 1,
             "mandatory": false,
             "denyDelete": false,
             "readOnly": false,
             "valueType": "string",
-            "enumValues": ["error", "warning"],
-            "defaultValue": "error",
+            "enumValues": ["Error", "Warning"],
+            "defaultValue": "Error",
             "helpKey": "error: the object is invalid and isn't saved. warning: the object is saved, and the failure is reported."
         }
     },
