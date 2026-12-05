@@ -59,7 +59,7 @@
             "owner": {
                 "@": "root"
             },
-            "severity": "error",
+            "severity": {"=": "Severity.Error"},
             "criteria": {
                 "@": "governedOrganizationRequiredCriteria"
             }
@@ -79,7 +79,7 @@
             "owner": {
                 "@": "root"
             },
-            "severity": "error",
+            "severity": {"=": "Severity.Error"},
             "criteria": {
                 "@": "parentGovernsAncestorCriteria"
             }

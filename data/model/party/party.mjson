@@ -218,7 +218,7 @@
         "object": "./relationship-role-assignment.mjson"
     },
     "ownRelationshipRoles": {
-        "prototype": "mod/core/meta/property-descriptor",
+        "prototype": "core/meta/property-descriptor",
         "values": {
             "name": "ownRelationshipRoles",
             "valueType": "object",
@@ -231,7 +231,7 @@
         }
     },
     "relationshipRoles": {
-        "prototype": "mod/core/meta/property-descriptor",
+        "prototype": "core/meta/property-descriptor",
         "values": {
             "name": "relationshipRoles",
             "valueType": "object",
@@ -245,7 +245,7 @@
         }
     },
     "roleHolders": {
-        "prototype": "mod/core/meta/property-descriptor",
+        "prototype": "core/meta/property-descriptor",
         "values": {
             "name": "roleHolders",
             "valueType": "object",
@@ -258,7 +258,7 @@
         }
     },
     "heldRoles": {
-        "prototype": "mod/core/meta/property-descriptor",
+        "prototype": "core/meta/property-descriptor",
         "values": {
             "name": "heldRoles",
             "valueType": "object",
@@ -271,7 +271,7 @@
         }
     },
     "roleHoldersByRole": {
-        "prototype": "mod/core/meta/property-descriptor",
+        "prototype": "core/meta/property-descriptor",
         "values": {
             "name": "roleHoldersByRole",
             "valueType": "object",
@@ -282,7 +282,7 @@
         }
     },
     "assigneesByRole": {
-        "prototype": "mod/core/meta/property-descriptor",
+        "prototype": "core/meta/property-descriptor",
         "values": {
             "name": "assigneesByRole",
             "valueType": "object",

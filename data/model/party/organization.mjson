@@ -160,7 +160,7 @@
         "object": "./organization-governing-structure.mjson"
     },
     "governingStructure": {
-        "prototype": "mod/core/meta/property-descriptor",
+        "prototype": "core/meta/property-descriptor",
         "values": {
             "name": "governingStructure",
             "valueType": "object",
