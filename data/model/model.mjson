@@ -186,11 +186,11 @@
     },
 
     "RelationshipRoleAssignment": {
-        "object": "./relationship-role-assignment.mjson"
+        "object": "./party/relationship-role-assignment.mjson"
     },
 
     "RelationshipRole": {
-        "object": "./relationship-role.mjson"
+        "object": "./party/relationship-role.mjson"
     },
 
     "postalAddress": {
