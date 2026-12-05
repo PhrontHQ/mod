@@ -1,0 +1,94 @@
+{
+    "root": {
+        "prototype": "core/meta/module-object-descriptor",
+        "values": {
+            "name": "OrganizationGoverningStructure",
+            "description": "A governance structure of an organization: a body of people, in roles with authority scopes, that governs one organization node. 'Control Center' and 'Board of Directors' are prototype instances; Team/Zone/Plant/Business Control Centers are level prototypes. Its own parent/child tree runs parallel to the governed nodes' tree.",
+            "propertyDescriptors": [
+                {
+                    "@": "governedOrganization"
+                }
+            ],
+            "validationRules": [
+                {
+                    "@": "parentGovernsAncestorRule"
+                },
+                {
+                    "@": "governedOrganizationRequiredRule"
+                }
+            ],
+            "objectDescriptorModule": {
+                "%": "./organization-governing-structure.mjson"
+            },
+            "exportName": "OrganizationGoverningStructure",
+            "module": {
+                "%": "./organization-governing-structure"
+            },
+            "object": {
+                "@": "OrganizationGoverningStructurePrototype"
+            },
+            "parent": {
+                "@": "OrganizationDescriptor"
+            }
+        }
+    },
+    "OrganizationGoverningStructurePrototype": {
+        "object": "./organization-governing-structure"
+    },
+    "OrganizationDescriptor": {
+        "object": "./organization.mjson"
+    },
+    "governedOrganization": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "governedOrganization",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "OrganizationDescriptor"
+            },
+            "inversePropertyName": "governingStructure",
+            "description": "The organization node this structure governs. Exactly one on instances; unset on prototypes."
+        }
+    },
+    "governedOrganizationRequiredRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "governedOrganizationRequired",
+            "message": "A governing structure must govern exactly one organization.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": "error",
+            "criteria": {
+                "@": "governedOrganizationRequiredCriteria"
+            }
+        }
+    },
+    "governedOrganizationRequiredCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "isType || governedOrganization.defined()"
+        }
+    },
+    "parentGovernsAncestorRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "parentGovernsAncestor",
+            "message": "The parent governing structure must govern an ancestor of the organization this one governs.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": "error",
+            "criteria": {
+                "@": "parentGovernsAncestorCriteria"
+            }
+        }
+    },
+    "parentGovernsAncestorCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!parent || !governedOrganization || isParentGoverningAncestor"
+        }
+    }
+}

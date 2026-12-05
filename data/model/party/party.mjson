@@ -16,7 +16,13 @@
                 {"@": "images"},
                 {"@": "profiles"},
                 {"@": "keyPerformanceIndicators"},
-                {"@": "performanceIndicatorMeasurements"}
+                {"@": "performanceIndicatorMeasurements"},
+                {"@": "ownRelationshipRoles"},
+                {"@": "relationshipRoles"},
+                {"@": "roleHolders"},
+                {"@": "heldRoles"},
+                {"@": "roleHoldersByRole"},
+                {"@": "assigneesByRole"}
             ],
             "objectDescriptorModule": {
                 "%": "./party.mjson"
@@ -204,5 +210,86 @@
     },
     "PartyPerformanceIndicatorMeasurementDescriptor": {
         "object": "./party-performance-indicator-measurement.mjson"
+    },
+    "RelationshipRoleDescriptor": {
+        "object": "./relationship-role.mjson"
+    },
+    "RelationshipRoleAssignmentDescriptor": {
+        "object": "./relationship-role-assignment.mjson"
+    },
+    "ownRelationshipRoles": {
+        "prototype": "mod/core/meta/property-descriptor",
+        "values": {
+            "name": "ownRelationshipRoles",
+            "valueType": "object",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "RelationshipRoleDescriptor"
+            },
+            "inversePropertyName": "party",
+            "description": "Roles defined on this party itself: usually a prototype (\"Pillar\" -> Owner, Delegate), sometimes one instance (a Safety Champion only the Safety Pillar has)."
+        }
+    },
+    "relationshipRoles": {
+        "prototype": "mod/core/meta/property-descriptor",
+        "values": {
+            "name": "relationshipRoles",
+            "valueType": "object",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "RelationshipRoleDescriptor"
+            },
+            "isSerializable": false,
+            "readOnly": true,
+            "description": "Derived: ownRelationshipRoles merged along the type chain, keyed by role. A role defined closer to the instance wins."
+        }
+    },
+    "roleHolders": {
+        "prototype": "mod/core/meta/property-descriptor",
+        "values": {
+            "name": "roleHolders",
+            "valueType": "object",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "RelationshipRoleAssignmentDescriptor"
+            },
+            "inversePropertyName": "party",
+            "description": "Assignments whose party is this one: who holds roles with me, full history."
+        }
+    },
+    "heldRoles": {
+        "prototype": "mod/core/meta/property-descriptor",
+        "values": {
+            "name": "heldRoles",
+            "valueType": "object",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "RelationshipRoleAssignmentDescriptor"
+            },
+            "inversePropertyName": "assignee",
+            "description": "Assignments where this party is the assignee: the roles I hold, anywhere (organizations, relationships, later jobs)."
+        }
+    },
+    "roleHoldersByRole": {
+        "prototype": "mod/core/meta/property-descriptor",
+        "values": {
+            "name": "roleHoldersByRole",
+            "valueType": "object",
+            "collectionValueType": "map",
+            "isSerializable": false,
+            "readOnly": true,
+            "description": "Derived Map<Role, RelationshipRoleAssignment[]>: current role holders, sorted by ranking. Keys are Role objects, not RelationshipRoles."
+        }
+    },
+    "assigneesByRole": {
+        "prototype": "mod/core/meta/property-descriptor",
+        "values": {
+            "name": "assigneesByRole",
+            "valueType": "object",
+            "collectionValueType": "map",
+            "isSerializable": false,
+            "readOnly": true,
+            "description": "Derived Map<Role, Party[]>: the assignees of roleHoldersByRole."
+        }
     }
 }

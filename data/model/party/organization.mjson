@@ -13,7 +13,8 @@
                 {"@": "userPools"},
                 {"@": "applications"},
                 {"@": "identityProviders"},
-                {"@": "ownedIdentityProviders"}
+                {"@": "ownedIdentityProviders"},
+                {"@": "governingStructure"}
             ],
             "objectDescriptorModule": {
                 "%": "./organization.mjson"
@@ -153,7 +154,23 @@
             "valueDescriptor": {"@": "IdentityProviderDescriptor"},
             "description": "The identityProviders a company owns, for itself, and/or provide to others."
         }
-    }
+    },
 
+    "OrganizationGoverningStructureDescriptor": {
+        "object": "./organization-governing-structure.mjson"
+    },
+    "governingStructure": {
+        "prototype": "mod/core/meta/property-descriptor",
+        "values": {
+            "name": "governingStructure",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "OrganizationGoverningStructureDescriptor"
+            },
+            "inversePropertyName": "governedOrganization",
+            "description": "The governance body of this organization node, e.g. its Plant Control Center. 0..1: ungoverned nodes are allowed."
+        }
+    }
 
 }

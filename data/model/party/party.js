@@ -98,6 +98,102 @@ exports.Party = class Party extends DataObject {
              */
             performanceIndicatorMeasurements: { value: undefined },
 
+            /**
+             * Roles defined on this party itself.
+             * @type {RelationshipRole[]}
+             */
+            ownRelationshipRoles: {
+                value: undefined
+            },
+
+            /**
+             * Assignments whose party is this one (who holds roles with me).
+             * @type {RelationshipRoleAssignment[]}
+             */
+            roleHolders: {
+                value: undefined
+            },
+
+            /**
+             * Assignments where this party is the assignee (roles I hold).
+             * @type {RelationshipRoleAssignment[]}
+             */
+            heldRoles: {
+                value: undefined
+            },
+
+            /**
+             * WARNING FIX ME TODO: NOT TESTED Not taking into account that if ownRelationshipRoles
+             * hasn't already beem fetched, this logic wouldn't work.
+             * WE NEED TO TAKE CARE OF THAT AT THE DESCRIPTOR LEVEL USING THE NEW TRAVERSE OPERATOR
+             * IN FRB
+             * ownRelationshipRoles merged along the type chain, keyed by role:
+             * a role defined closer to the instance wins.
+             * @type {RelationshipRole[]}
+             */
+            relationshipRoles: {
+                get: function () {
+                    const byRole = new Map();
+                    let current = this;
+                    while (current) {
+                        const roles = current.ownRelationshipRoles;
+                        if (roles !== undefined ) {
+                            for (const relationshipRole of roles) {
+                                if (!byRole.has(relationshipRole.role)) byRole.set(relationshipRole.role, relationshipRole);
+                            }
+                        } else {
+                            console.warning("FIX relationshipRoles not pre-fetching propertly ownRelationshipRoles");
+                        }
+                        current = current.type;
+                    }
+                    return Array.from(byRole.values());
+                }
+            },
+
+            /**
+             * WARNING FIX ME TODO: NOT TESTED Not taking into account that if roleHolders
+             * hasn't already beem fetched, this logic wouldn't work.
+             * Current role holders by Role, sorted by ranking.
+             * "Current" means the assignment's existenceTimeRange contains now.
+             * @type {Map<Role, RelationshipRoleAssignment[]>}
+             */
+            roleHoldersByRole: {
+                get: function () {
+                    const map = new Map();
+                    const now = this.date || new Date();
+                    if(this.roleHolders === undefined) {
+                        console.warning("FIX roleHoldersByRole not pre-fetching propertly this.roleHolders first if needed");
+                    }
+                    for (const assignment of this.roleHolders || []) {
+                        if (!isCurrent(assignment.existenceTimeRange, now)) continue;
+                        const role = assignment.role;
+                        if (!map.has(role)) map.set(role, []);
+                        map.get(role).push(assignment);
+                    }
+                    for (const assignments of map.values()) {
+                        assignments.sort((a, b) => (a.ranking ?? Infinity) - (b.ranking ?? Infinity));
+                    }
+                    return map;
+                }
+            },
+
+            /**
+             * Current assignees by Role, sorted by ranking.
+             * WARNING FIX ME TODO: NOT TESTED: if this structure is modified, it's not going to 
+             * carry those changes to be stored and if the underlying structure is changed, it's mot
+             * going to be accurate anymore
+             * @type {Map<Role, Party[]>}
+             */
+            assigneesByRole: {
+                get: function () {
+                    const map = new Map();
+                    for (const [role, assignments] of this.roleHoldersByRole) {
+                        map.set(role, assignments.map((assignment) => assignment.assignee));
+                    }
+                    return map;
+                }
+            }
+
         });
     }
 

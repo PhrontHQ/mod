@@ -31,7 +31,13 @@
                 {"@": "RegisteredOrganization"},
                 {"@": "IncorporatedOrganization"},
                 {"@": "UnregisteredOrganization"},
-
+                {"@": "OrganizationGoverningStructure"},
+                {"@": "OrganizationRegistration"},
+                {"@": "PartyPerformanceIndicatorMeasurement"},
+                {"@": "PartyPerformanceIndicator"},
+                {"@": "RelationshipRoleAssignment"},
+                {"@": "RelationshipRole"},
+                
                 {"@": "postalAddress"},
                 {"@": "partyPostalAddress"},
                 {"@": "image"},
@@ -64,7 +70,16 @@
                 {"@": "WebSocketSessionConnection"},
                 {"@": "Identity"},
                 {"@": "UserIdentity"},
-                {"@": "OAuthAccessToken"}
+                {"@": "OAuthAccessToken"},
+
+                {"@": "QuantityCompositionEntry"},
+                {"@": "Quantity"},
+                {"@": "UnitCompositionEntry"},
+                {"@": "Unit"},
+
+                {"@": "PerformanceIndicatorVariable"},
+                {"@": "PerformanceIndicator"}
+
           ]
         }
     },
@@ -152,6 +167,30 @@
    
     "UnregisteredOrganization": {
         "object": "./party/unregistered-organization.mjson"
+    },
+
+    "OrganizationGoverningStructure": {
+        "object": "./party/organization-governing-structure.mjson"
+    },
+
+    "OrganizationRegistration": {
+        "object": "./party/organization-registration.mjson"
+    },
+
+    "PartyPerformanceIndicatorMeasurement": {
+        "object": "./party/party-performance-indicator-measurement.mjson"
+    },
+
+    "PartyPerformanceIndicator": {
+        "object": "./party/party-performance-indicator.mjson"
+    },
+
+    "RelationshipRoleAssignment": {
+        "object": "./relationship-role-assignment.mjson"
+    },
+
+    "RelationshipRole": {
+        "object": "./relationship-role.mjson"
     },
 
     "postalAddress": {
@@ -287,6 +326,27 @@
 
     "OAuthAccessToken": {
         "object": "./authentication/o-auth-access-token.mjson"
+    },
+
+    "QuantityCompositionEntry": {
+        "object": "./quantity-composition-entry.mjson"
+    },
+    "Quantity": {
+        "object": "./quantity.mjson"
+    },
+    "UnitCompositionEntry": {
+        "object": "./unit-composition-entry.mjson"
+    },
+    "Unit": {
+        "object": "./unit.mjson"
+    },
+
+    "PerformanceIndicatorVariable": {
+        "object": "./performance-indicator-variable.mjson"
+    },
+    "PerformanceIndicator": {
+        "object": "./performance-indicator.mjson"
     }
+
 
 }
