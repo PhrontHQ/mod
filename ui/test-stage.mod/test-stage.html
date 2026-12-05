@@ -74,7 +74,8 @@
                 "pillarControlsModal": {
                     "prototype": "ui/modal-overlay.mod",
                     "values": {
-                        "element": {"#": "pillarControlsModal"}
+                        "element": {"#": "pillarControlsModal"},
+                        "classList.has('mod--hidden')": {"<-": "!@pillarControlsModal.isShown"}
                     }
                 },
                 "pillarControlsTitle": {
@@ -89,7 +90,81 @@
                     "values": {
                         "element": {"#": "pillarControlsClose"},
                         "displayOption": "visualOnly",
-                        "visual" ""
+                        "visual": "../assets/white-x.svg"
+                    },
+                    "listeners": [
+                        {
+                            "type": "action",
+                            "listener": { "@": "owner" }
+                        }
+                    ]
+                },
+                "standardPillars": {
+                    "prototype": "ui/repetition.mod",
+                    "values": {
+                        "element": {"#": "standardPillars"},
+                        "content": {"<-": "@owner.pillarOptions"}
+                    }
+                },
+                "standardPillar": {
+                    "prototype": "ui/labeled-visual.mod",
+                    "values": {
+                        "element": {"#": "standardPillar"},
+                        "visual": {"<-": "@standardPillars:iteration.object.visual"},
+                        "label": {"<-": "@standardPillars:iteration.object.label"}
+                    }
+                },
+                "homepageCustomizationTitle": {
+                    "prototype": "ui/text.mod",
+                    "values": {
+                        "element": {"#": "homepageCustomizationTitle"},
+                        "value": "Homepage Customization"
+                    }
+                },
+                "areaSelectorTitle": {
+                    "prototype": "ui/text.mod",
+                    "values": {
+                        "element": {"#": "areaSelectorTitle"},
+                        "value": "Area"
+                    }
+                },
+                "subareaSelectorTitle": {
+                    "prototype": "ui/text.mod",
+                    "values": {
+                        "element": {"#": "subareaSelectorTitle"},
+                        "value": "Subarea"
+                    }
+                },
+                "areaSelectorController": {
+                    "prototype": "core/range-controller",
+                    "values": {
+                        "content": {"<-": "@owner.areaOptions"},
+                        "avoidsEmptySelection": true,
+                        "allowsMultipleSelection": true
+                    }
+                },
+                "subAreaSelectorController": {
+                    "prototype": "core/range-controller",
+                    "values": {
+                        "content": {"<-": "@owner.subAreaOptions"},
+                        "avoidsEmptySelection": true,
+                        "allowsMultipleSelection": true
+                    }
+                },
+                "areaSelector": {
+                    "prototype": "ui/select.mod",
+                    "values": {
+                        "element": {"#": "areaSelector"},
+                        "textPropertyPath": "label",
+                        "contentController": {"@": "areaSelectorController"}
+                    }
+                },
+                "subareaSelector": {
+                    "prototype": "ui/select.mod",
+                    "values": {
+                        "element": {"#": "subareaSelector"},
+                        "textPropertyPath": "label",
+                        "contentController": {"@": "subAreaSelectorController"}
                     }
                 }
             }
@@ -106,15 +181,17 @@
                 </div>
                 <div class="ModTestStage-areaSubareaContainer">
                     <div class="ModTestStage-columnBlock">
-
+                        <div data-mod-id="areaSelectorTitle" class="ModTestStage-areaTitle"></div>
+                        <select data-mod-id="areaSelector" class="ModTestStage-areaSelector"></select>
                     </div>
                     <div class="ModTestStage-columnBlock">
-
+                        <div data-mod-id="subareaSelectorTitle" class="ModTestStage-areaTitle"></div>
+                        <select data-mod-id="subareaSelector" class="ModTestStage-areaSelector"></select>
                     </div>
                 </div>
             </div>
             <div class="ModTestStage-section">
-
+                <div data-mod-id="homepageCustomizationTitle" class="ModTestStage-homepageCustomizationTitle"></div>
             </div>
             <div class="ModTestStage-section ModTestStage-rowSection">
                 <div data-mod-id="pillarSelector" class="ModTestStage-pillarSelector">
@@ -129,7 +206,16 @@
                     <div data-mod-id="pillarControlsClose" class="ModTestStage-pillarControlsClose"></div>
                 </div>
                 <div class="ModTestStage-rowSection">
-
+                    <div class="ModTestStage-columnBlock">
+                        <span class="ModTestStage-columnHeader">STANDARD PILLARS</span>
+                        <div data-mod-id="standardPillars" class="ModTestStage-standardPillars">
+                            <div data-mod-id="standardPillar" class="ModTestStage-standardPillar">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="ModTestStage-columnBlock">
+                        <span class="ModTestStage-columnHeader">ADDITIONAL PILLARS</span>
+                    </div>
                 </div>
                 <div class="ModTestStage-rowSection">
 
