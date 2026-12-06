@@ -21,10 +21,10 @@ exports.PartyPerformanceIndicator = class PartyPerformanceIndicator extends Data
             party: { value: undefined },
             /** @type {PerformanceIndicator} */
             performanceIndicator: { value: undefined },
-            /** @type {string} fractional index */
+            /** @type {number} fractional index */
             order: { value: undefined },
             /** @type {boolean} */
-            visibility: { value: true },
+            isHidden: { value: false },
         });
     }
 

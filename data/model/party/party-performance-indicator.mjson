@@ -15,7 +15,7 @@
                     "@": "order"
                 },
                 {
-                    "@": "visibility"
+                    "@": "isHidden"
                 },
                 {
                     "@": "performanceTarget"
@@ -101,13 +101,13 @@
             "description": "Sortable-in-place position (fractional indexing) for drag-reorder."
         }
     },
-    "visibility": {
+    "isHidden": {
         "prototype": "core/meta/property-descriptor",
         "values": {
-            "name": "visibility",
+            "name": "isHidden",
             "valueType": "boolean",
             "cardinality": 1,
-            "defaultValue": true,
+            "defaultValue": false,
             "description": "Shown or hidden on this party's board."
         }
     },
