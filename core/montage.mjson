@@ -29,6 +29,7 @@
             "name": "identifier",
             "valueType": "string",
             "isSerializable": true,
+            "isLocalizable": false,
             "description": "Stable, code-friendly name used to refer to a specific instance in a context. Not localized, not user-facing. Unique among other identifiers within the object that declares them."
         }
     },
