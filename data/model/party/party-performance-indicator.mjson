@@ -96,7 +96,7 @@
         "prototype": "core/meta/property-descriptor",
         "values": {
             "name": "order",
-            "valueType": "string",
+            "valueType": "number",
             "cardinality": 1,
             "description": "Sortable-in-place position (fractional indexing) for drag-reorder."
         }
