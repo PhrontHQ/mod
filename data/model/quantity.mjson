@@ -6,9 +6,6 @@
             "description": "A quantity (VIM 1.1): a value with a unit, typed by a quantity type. Quantity types (VIM 1.2, e.g. Length, Speed, Ratio) are prototype instances of this same class, reached through 'type'. Derived types carry a composition of base types (dimensional algebra, VIM 1.7). Replaces PhysicalQuantity and PhysicalDimension.",
             "propertyDescriptors": [
                 {
-                    "@": "identifier"
-                },
-                {
                     "@": "name"
                 },
                 {
@@ -73,15 +70,6 @@
     },
     "QuantityCompositionEntryDescriptor": {
         "object": "./quantity-composition-entry.mjson"
-    },
-    "identifier": {
-        "prototype": "core/meta/property-descriptor",
-        "values": {
-            "name": "identifier",
-            "valueType": "string",
-            "isSearchable": true,
-            "description": "Stable, code-friendly name of a quantity type, e.g. 'length', 'speed'. Used as the axis key of base types in the algebra. Usually unset on quantity values."
-        }
     },
     "name": {
         "prototype": "core/meta/property-descriptor",
