@@ -6,9 +6,6 @@
             "description": "An abstract performance indicator definition, e.g. Lost Time Case Rate: what is measured, in which units, from which variables, how its value is calculated, and its default performance target, success criteria and warning criteria. Calculation patterns (e.g. 'Ratio of sums') are performance indicators used as types: an indicator inherits its type's formula, and its variableMapping maps its own variables to the type's. A party tracks it through a PartyPerformanceIndicator; its values for one party and time range are PartyPerformanceIndicatorMeasurements.",
             "propertyDescriptors": [
                 {
-                    "@": "identifier"
-                },
-                {
                     "@": "name"
                 },
                 {
@@ -118,15 +115,6 @@
     },
     "PartyPerformanceIndicatorMeasurementDescriptor": {
         "object": "./party/party-performance-indicator-measurement.mjson"
-    },
-    "identifier": {
-        "prototype": "core/meta/property-descriptor",
-        "values": {
-            "name": "identifier",
-            "valueType": "string",
-            "isSearchable": true,
-            "description": "Stable, code-friendly name, e.g. 'lostTimeCaseRate'."
-        }
     },
     "name": {
         "prototype": "core/meta/property-descriptor",
