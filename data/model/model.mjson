@@ -329,13 +329,13 @@
     },
 
     "QuantityCompositionEntry": {
-        "object": "./quantity-composition-entry.mjson"
+        "object": "./quantity-base-exponent.mjson"
     },
     "Quantity": {
         "object": "./quantity.mjson"
     },
     "UnitCompositionEntry": {
-        "object": "./unit-composition-entry.mjson"
+        "object": "./unit-base-exponent.mjson"
     },
     "Unit": {
         "object": "./unit.mjson"

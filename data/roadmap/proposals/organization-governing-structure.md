@@ -792,18 +792,18 @@ Note `composition` is embedded below; `possibleUnits` is hand-curated (nobody wa
 ```jsonc
 // composition of a derived type — property descriptor on Quantity
 {"@": "composition", "type": "ref", "cardinality": "-1",
- "target": "quantity-composition-entry.mjson", "inverse": "derivedType",
+ "target": "quantity-base-exponent.mjson", "inverse": "derivedType",
  "description": "dimensional algebra (VIM 1.7): list of (base type, exponent) pairs. Empty/absent = base type. E.g. Speed = [{Length,1},{Time,-1}]."}
 ```
 
 ```jsonc
-// quantity-composition-entry.mjson (embedded join)
+// quantity-base-exponent.mjson (embedded join)
 {
     "root": {
         "name": "QuantityCompositionEntry",
         "propertyDescriptors": [
             {"@": "derivedType", "type": "ref", "target": "quantity.mjson", "cardinality": 1},
-            {"@": "baseQuantity", "type": "ref", "target": "quantity.mjson", "cardinality": 1, "description": "a base type prototype"},
+            {"@": "baseQuantityType", "type": "ref", "target": "quantity.mjson", "cardinality": 1, "description": "a base type prototype"},
             {"@": "exponent", "type": "number", "cardinality": 1}
         ]
     }
@@ -838,7 +838,7 @@ Note `composition` is embedded below; `possibleUnits` is hand-curated (nobody wa
             {"@": "name",           "type": "string", "cardinality": 1},
             {"@": "symbol",         "type": "string", "cardinality": "0..1", "description": "display short form: %, km/h, USD"},
             {"@": "conversionFactor","type": "number", "cardinality": "0..1", "description": "factor to the canonical unit of the quantity type; enables cross-unit math (km ÷ h, m ÷ min). Exact: see § Quantity algebra, Exactness"},
-            {"@": "composition",    "type": "ref", "cardinality": "-1", "target": "unit-composition-entry.mjson", "inverse": "unit", "description": "expression in base units, mirroring quantity type compositions: km → [{Length,1}], h → [{Time,1}], km/h → [{Length,1},{Time,-1}]"}
+            {"@": "composition",    "type": "ref", "cardinality": "-1", "target": "unit-base-exponent.mjson", "inverse": "unit", "description": "expression in base units, mirroring quantity type compositions: km → [{Length,1}], h → [{Time,1}], km/h → [{Length,1},{Time,-1}]"}
         ]
     }
 }
