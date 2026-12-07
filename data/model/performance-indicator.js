@@ -34,8 +34,6 @@ class PerformanceIndicator extends DataObject {
     static {
         Montage.defineProperties(this.prototype, {
             /** @type {string} */
-            identifier: { value: undefined },
-            /** @type {string} */
             name: { value: undefined },
             /** @type {PerformanceIndicator} the pattern */
             type: { value: undefined },
