@@ -9,7 +9,9 @@ const isNonEmptyList = (value) => Array.isArray(value) && value.length > 0;
  * Quantity: a value with a unit, typed by a quantity type (VIM 1.1 / 1.2).
  *
  * Quantity types are prototype instances of this same class (isType: true),
- * reached through `type`. Derived types carry `composition`; base types don't.
+ * reached through `type`. Derived types carry `baseQuantityExponents`, their
+ * quantity dimension (VIM 1.7) as the exponent of each base type; base types
+ * don't.
  *
  * The algebra is one generic piece of code over exponent vectors:
  * - every quantity type and every unit compiles to a vector of exponents over
@@ -19,16 +21,27 @@ const isNonEmptyList = (value) => Array.isArray(value) && value.length > 0;
  *   types sharing a vector need the expected type from context. An unnamed
  *   vector is allowed for intermediate results, and refused when materialized.
  *
+ * Offset scales (°C, °F): a unit's conversion can have an offset
+ * (K = °C + 273.15). Values of a type with isDifference (Temperature
+ * difference) convert with the factor only. Absolute values on a scale that
+ * has a difference type follow its rules: absolute − absolute is a difference,
+ * absolute ± difference is absolute, absolute + absolute is refused. Units with
+ * an offset can't be multiplied, except in differences.
+ *
  * Naming: ownPossibleUnits is what a type declares; possibleUnits merges them
- * along the type chain. Reading composition returns this type's own entries
- * (_composition), else its type's.
+ * along the type chain. Reading baseQuantityExponents returns this type's own
+ * entries (_baseQuantityExponents), else its type's. isDifference and
+ * isIntegerQuantity are declared on types and read along the type chain;
+ * quantity values read them from their type (quantity.type.isIntegerQuantity).
  *
  * Quantity does NOT extend Number: `a / b` would silently drop the units.
  * Use plus, minus, times, dividedBy, pow, to, compare, equals.
  *
- * Values are JavaScript numbers for now. Conversion factors are exact rationals
- * (see Unit). TODO: switch values to a decimal library (candidates are listed in
- * physical-quantity.js) after benchmarking.
+ * Values are JavaScript numbers for now. Conversions are exact rationals,
+ * rounded once to the nearest double (see Unit). A number stands for its
+ * shortest decimal form, as JSON writes it, so the client and the worker get
+ * the same double. TODO: switch values to a decimal library (candidates are
+ * listed in physical-quantity.js) after benchmarking.
  *
  * @class Quantity
  * @extends DataObject
@@ -48,13 +61,22 @@ class Quantity extends DataObject {
             unit: { value: undefined },
             /** @type {Unit[]} on quantity types: curated whitelist, merged along the type chain by possibleUnits */
             ownPossibleUnits: { value: undefined },
-            /** @type {boolean} */
-            wholeNumbers: { value: undefined },
+            /**
+             * Own values of isDifference and isIntegerQuantity, on quantity types.
+             * @private
+             */
+            _isDifference: { value: undefined },
+            _isIntegerQuantity: { value: undefined },
             /**
              * Vector carried by an untyped intermediate result.
              * @private
              */
             _vector: { value: undefined },
+            /**
+             * What canonicalValue was computed from, and its result.
+             * @private
+             */
+            _canonicalCache: { value: undefined },
         });
     }
 
@@ -113,46 +135,100 @@ class Quantity extends DataObject {
     }
 
     /*
-     * WARNING: composition stores its value in _composition, the private slot mod's
-     * DataTrigger also uses, and the trigger calls this accessor. DataTrigger._getValue
-     * first initializes _composition to [], which counts as unset here, then returns
+     * WARNING: baseQuantityExponents stores its value in _baseQuantityExponents, the
+     * private slot mod's DataTrigger also uses, and the trigger calls this accessor.
+     * DataTrigger._getValue first initializes _baseQuantityExponents to [], which
+     * counts as unset here, then returns
      * the getter's result. So:
      * - a quantity value, or a type without its own entries, returns its type's
      *   list, and the trigger observes that list as this object's (one listener per
      *   quantity value on its type's list);
      * - adding an entry in place (push, or mod's inverse bookkeeping from
-     *   QuantityCompositionEntry.derivedType) while the list is inherited adds it to
+     *   QuantityBaseExponent.derivedQuantityType) while the list is inherited adds it to
      *   the type's list. Assign a new list instead.
      * The trigger also compares, and puts in its ChangeEvent, what the getter
-     * returns, not _composition (DataTrigger._setValue).
+     * returns, not _baseQuantityExponents (DataTrigger._setValue).
      * TODO: have DataTrigger compare and report the stored value when a class
      * defines its own accessors, not observe a collection it doesn't store, and
      * check which value saving writes (proposal 6, § 6.12).
+     * isDifference and isIntegerQuantity use _isDifference and _isIntegerQuantity
+     * the same way; only booleans count as set.
      */
 
     /**
-     * This type's own entries if it has any, else its type's, along the chain.
-     * Empty or unset for a base type.
-     * @type {QuantityCompositionEntry[]|undefined}
+     * The quantity dimension (VIM 1.7) of a derived type: the exponent of each
+     * base type, e.g. Speed: [{Length, 1}, {Time, -1}]. This type's own entries
+     * if it has any, else its type's, along the chain. Empty or unset for a base
+     * type. Inverse of QuantityBaseExponent.derivedQuantityType.
+     * @type {QuantityBaseExponent[]|undefined}
      */
-    get composition() {
-        const own = this._composition;
+    get baseQuantityExponents() {
+        const own = this._baseQuantityExponents;
         if (isNonEmptyList(own)) return own;
         const next = this.isType ? this.type : this.quantityType;
-        const inherited = next ? next.composition : undefined;
+        const inherited = next ? next.baseQuantityExponents : undefined;
         return isNonEmptyList(inherited) ? inherited : own;
     }
-    set composition(value) {
-        this._composition = value;
-    }
-
-    /** @type {boolean} true for a type with a composition, along its type chain */
-    get isDerived() {
-        return isNonEmptyList(this.composition);
+    set baseQuantityExponents(value) {
+        this._baseQuantityExponents = value;
     }
 
     /**
-     * The root of the type chain: the base type, for types without composition.
+     * This object's own boolean if set, else its type's, along the chain; false
+     * if none is set.
+     * @private
+     */
+    _ownOrTypeFlag(propertyName) {
+        const own = this["_" + propertyName];
+        if (typeof own === "boolean") return own;
+        return this.type ? !!this.type[propertyName] : false;
+    }
+
+    /**
+     * On quantity types: true for a difference between two values on an offset
+     * scale (Temperature difference): conversions apply the unit's factor only.
+     * Inherited along the type chain.
+     * @type {boolean}
+     */
+    get isDifference() {
+        return this._ownOrTypeFlag("isDifference");
+    }
+    set isDifference(value) {
+        this._isDifference = value;
+    }
+
+    /**
+     * On quantity types: true if values are integers (Count). Inherited along
+     * the type chain; quantity values read it from their type.
+     * @type {boolean}
+     */
+    get isIntegerQuantity() {
+        return this._ownOrTypeFlag("isIntegerQuantity");
+    }
+    set isIntegerQuantity(value) {
+        this._isIntegerQuantity = value;
+    }
+
+    /**
+     * The difference type for this quantity's type: the type itself if it is
+     * one, else the seeded isDifference type with the same root type
+     * (Temperature -> Temperature difference). Undefined if there's none.
+     * @type {Quantity|undefined}
+     */
+    get differenceType() {
+        const type = this.quantityType;
+        if (!type) return undefined;
+        if (type.isDifference) return type;
+        return Quantity.registry.differenceTypeFor(type);
+    }
+
+    /** @type {boolean} true for a type with baseQuantityExponents, along its type chain */
+    get isDerived() {
+        return isNonEmptyList(this.baseQuantityExponents);
+    }
+
+    /**
+     * The root of the type chain: the base type, for types without baseQuantityExponents.
      * @type {Quantity}
      */
     get rootType() {
@@ -180,7 +256,7 @@ class Quantity extends DataObject {
     }
 
     /**
-     * The canonical unit: the possible unit whose conversion factor is 1.
+     * The canonical unit: the possible unit with factor 1 and no offset.
      * @type {Unit|undefined}
      */
     get canonicalUnit() {
@@ -199,7 +275,7 @@ class Quantity extends DataObject {
         if (this._vector) return this._vector;
         const type = this.quantityType;
         if (type) {
-            if (type.isDerived) return Quantity.vectorFromComposition(type.composition);
+            if (type.isDerived) return Quantity.vectorFromBaseQuantityExponents(type.baseQuantityExponents);
             const root = type.rootType;
             return root ? { [root.axisKey]: 1 } : {};
         }
@@ -211,15 +287,20 @@ class Quantity extends DataObject {
         return Quantity.vectorKey(this.vector);
     }
 
-    static vectorFromComposition(composition) {
+    /**
+     * The vector of a list of base quantity exponents. Entries point to base
+     * types only (validated on QuantityBaseExponent and UnitBaseExponent).
+     * @param {Array<{baseQuantityType: Quantity, exponent: number}>} baseQuantityExponents
+     * @returns {Object<string, number>}
+     */
+    static vectorFromBaseQuantityExponents(baseQuantityExponents) {
         const vector = {};
-        for (const entry of composition) {
-            const base = entry.baseQuantity;
-            // A composition entry may point to a derived type: expand it.
-            const baseVector = base.isDerived
-                ? Quantity.vectorFromComposition(base.composition)
-                : { [base.rootType.axisKey]: 1 };
-            Quantity.addVectorInto(vector, baseVector, entry.exponent);
+        for (const entry of baseQuantityExponents) {
+            const base = entry.baseQuantityType;
+            if (base.isDerived) {
+                throw new TypeError(`Quantity: ${base.name} is a derived type; baseQuantityType must be a base type.`);
+            }
+            Quantity.addVectorInto(vector, { [base.rootType.axisKey]: 1 }, entry.exponent);
         }
         return Quantity.normalizeVector(vector);
     }
@@ -255,14 +336,54 @@ class Quantity extends DataObject {
     /* ------------------------------------------------------------------ */
 
     /**
-     * `value` in the canonical unit of its vector. Stored by the worker as the
-     * embedded "…Canonical" column; recomputed here for in-memory use.
+     * For the validation rule: no value, or a finite one. NaN and ±Infinity
+     * can't be stored in JSON.
+     * @type {boolean}
+     */
+    get hasFiniteValue() {
+        return this.value === undefined || this.value === null || Number.isFinite(this.value);
+    }
+
+    /**
+     * For the validation rule: no value, or an integer one.
+     * @type {boolean}
+     */
+    get isValueInteger() {
+        return this.value === undefined || this.value === null || Number.isInteger(this.value);
+    }
+
+    /**
+     * `value` in the canonical unit of its vector, rounded once. Differences
+     * convert with the factor only. Undefined when the unit has no factor
+     * (currencies). Stored by the worker with the embedded value; recomputed
+     * here, identically, for in-memory use.
      * @type {number|undefined}
      */
     get canonicalValue() {
-        if (this.value === undefined || this.value === null) return this.value;
-        if (!this.unit) return this.value;
-        return this.unit.toCanonical(this.value);
+        const value = this.value,
+            unit = this.unit;
+        if (value === undefined || value === null) return value;
+        if (!unit) return value;
+        const factor = unit.factor;
+        if (!factor) return undefined;
+        const offset = unit.offset,
+            isDifference = this.isDifference,
+            cache = this._canonicalCache;
+        if (cache && cache.value === value && cache.unit === unit && cache.factor === factor &&
+            cache.offset === offset && cache.isDifference === isDifference) {
+            return cache.result;
+        }
+        const result = isDifference ? unit.toCanonicalDifference(value) : unit.toCanonical(value);
+        this._canonicalCache = { value, unit, factor, offset, isDifference, result };
+        return result;
+    }
+
+    /**
+     * This quantity's value expressed in `unit`, rounded once.
+     * @private
+     */
+    _valueIn(unit) {
+        return this.unit.convert(this.value, unit, this.isDifference);
     }
 
     /* ------------------------------------------------------------------ */
@@ -279,46 +400,95 @@ class Quantity extends DataObject {
         }
     }
 
+    /**
+     * How two quantities can be added or subtracted:
+     * - "same": same type, not an absolute value on an offset scale;
+     * - "absolutes": two absolute values on a scale with a difference type;
+     * - "absoluteAndDifference" / "differenceAndAbsolute": an absolute value and
+     *   a difference of its scale, in that order.
+     * @private
+     */
+    _sumKind(other, operation) {
+        const a = this.quantityType;
+        const b = other.quantityType;
+        if (a && b) {
+            if (a === b) return !a.isDifference && a.differenceType ? "absolutes" : "same";
+            if (!a.isDifference && b.isDifference && a.differenceType === b) return "absoluteAndDifference";
+            if (a.isDifference && !b.isDifference && b.differenceType === a) return "differenceAndAbsolute";
+        }
+        this._assertSameType(other, operation);
+    }
+
     plus(other) {
-        this._assertSameType(other, "plus");
-        return Quantity.withValueUnitAndType(this.value + other.to(this.unit).value, this.unit, this.quantityType);
+        const kind = this._sumKind(other, "plus");
+        if (kind === "absolutes") {
+            throw new TypeError(
+                `Quantity.plus: two ${this.quantityType.name} values can't be added; add a ${this.differenceType.name} instead.`
+            );
+        }
+        if (kind === "differenceAndAbsolute") return other.plus(this);
+        return Quantity.withValueUnitAndType(this.value + other._valueIn(this.unit), this.unit, this.quantityType);
     }
 
     minus(other) {
-        this._assertSameType(other, "minus");
-        return Quantity.withValueUnitAndType(this.value - other.to(this.unit).value, this.unit, this.quantityType);
+        const kind = this._sumKind(other, "minus");
+        if (kind === "differenceAndAbsolute") {
+            throw new TypeError(
+                `Quantity.minus: a ${other.quantityType.name} value can't be subtracted from a ${this.quantityType.name}.`
+            );
+        }
+        const type = kind === "absolutes" ? this.differenceType : this.quantityType;
+        return Quantity.withValueUnitAndType(this.value - other._valueIn(this.unit), this.unit, type);
+    }
+
+    /**
+     * Refuses an absolute value in a unit with an offset: 2 × 20 °C or °C·s are meaningless.
+     * @private
+     */
+    _assertMultiplicative(operation) {
+        if (this.unit && this.unit.hasOffset && !this.isDifference) {
+            throw new TypeError(
+                `Quantity.${operation}: ${this.unit.symbol} has an offset; use ${this.canonicalUnit ? this.canonicalUnit.symbol : "its canonical unit"}, or a ${this.differenceType ? this.differenceType.name : "difference"}.`
+            );
+        }
     }
 
     times(other, expectedType) {
+        this._assertMultiplicative("times");
         if (typeof other === "number") {
             return Quantity.withValueUnitAndType(this.value * other, this.unit, this.quantityType);
         }
+        other._assertMultiplicative("times");
         return this._combine(other, 1, this.value * other.value, expectedType);
     }
 
     dividedBy(other, expectedType) {
+        this._assertMultiplicative("dividedBy");
         if (typeof other === "number") {
             if (other === 0) throw new RangeError("Quantity.dividedBy: division by zero.");
             return Quantity.withValueUnitAndType(this.value / other, this.unit, this.quantityType);
         }
+        other._assertMultiplicative("dividedBy");
         if (!other.value) throw new RangeError("Quantity.dividedBy: division by zero.");
         return this._combine(other, -1, this.value / other.value, expectedType);
     }
 
     pow(n, expectedType) {
         if (!Number.isInteger(n)) throw new TypeError("Quantity.pow: the exponent must be an integer.");
+        this._assertMultiplicative("pow");
         const vector = Quantity.normalizeVector(
             Object.fromEntries(Object.entries(this.vector).map(([axis, exponent]) => [axis, exponent * n]))
         );
-        const unit = Quantity.registry.unitForVectorAndFactor(vector, this.unit.factor.pow(n)) ||
-            Unit.synthesize(vector, this.unit.factor.pow(n), `${this.unit.symbol}${superscript(n)}`);
+        const factor = this.unit.factor.pow(n);
+        const unit = Quantity.registry.unitForVectorAndFactor(vector, factor, expectedType) ||
+            Unit.synthesize(vector, factor, `${this.unit.symbol}${superscript(n)}`);
         return Quantity._result(Math.pow(this.value, n), unit, vector, expectedType);
     }
 
     _combine(other, sign, value, expectedType) {
         const vector = Quantity.combineVectors(this.vector, other.vector, sign);
         const factor = sign === 1 ? this.unit.factor.times(other.unit.factor) : this.unit.factor.dividedBy(other.unit.factor);
-        const unit = Quantity.registry.unitForVectorAndFactor(vector, factor) ||
+        const unit = Quantity.registry.unitForVectorAndFactor(vector, factor, expectedType) ||
             Unit.synthesize(vector, factor, `${this.unit.symbol}·${other.unit.symbol}${sign === 1 ? "" : "⁻¹"}`);
         return Quantity._result(value, unit, vector, expectedType);
     }
@@ -334,7 +504,8 @@ class Quantity extends DataObject {
     }
 
     /**
-     * Converts to another unit of the same vector.
+     * Converts to another unit of the same vector, directly and rounded once.
+     * Differences convert with the factors only.
      * @param {Unit} unit
      * @returns {Quantity}
      */
@@ -346,17 +517,26 @@ class Quantity extends DataObject {
         if (!unit.factor || !this.unit.factor) {
             throw new TypeError(`Quantity.to: no fixed conversion between ${this.unit.symbol} and ${unit.symbol} (e.g. currencies).`);
         }
-        const value = unit.fromCanonical(this.unit.toCanonical(this.value));
-        return Quantity.withValueUnitAndType(value, unit, this.quantityType);
+        return Quantity.withValueUnitAndType(this._valueIn(unit), unit, this.quantityType);
     }
 
     /**
      * Compares in canonical units: -1, 0 or 1. Used by green conditions.
+     * Values without a canonical value (currencies) compare only in the same unit.
      */
     compare(other) {
         this._assertSameType(other, "compare");
-        const a = this.canonicalValue;
-        const b = other.canonicalValue;
+        let a = this.canonicalValue;
+        let b = other.canonicalValue;
+        if (a === undefined || b === undefined) {
+            if (this.unit !== other.unit) {
+                throw new TypeError(
+                    `Quantity.compare: no fixed conversion between ${this.unit ? this.unit.symbol : "no unit"} and ${other.unit ? other.unit.symbol : "no unit"} (e.g. currencies).`
+                );
+            }
+            a = this.value;
+            b = other.value;
+        }
         return a < b ? -1 : a > b ? 1 : 0;
     }
 
@@ -429,9 +609,32 @@ class QuantityRegistry {
         return this._typesByVectorKey.get(key) || [];
     }
 
-    unitForVectorAndFactor(vector, factor) {
+    /**
+     * The seeded isDifference type with the same root type as `type`.
+     * @param {Quantity} type
+     * @returns {Quantity|undefined}
+     */
+    differenceTypeFor(type) {
+        const root = type.rootType;
+        return this.typesForVectorKey(type.vectorKey).find(
+            (candidate) => candidate !== type && candidate.isDifference && candidate.rootType === root
+        );
+    }
+
+    /**
+     * A seeded unit with this vector and factor, and no offset. The expected
+     * type's possible units come first: a torque in N·m, not J.
+     */
+    unitForVectorAndFactor(vector, factor, expectedType) {
+        if (!factor) return undefined;
+        const matches = (unit) => unit.factor && !unit.hasOffset && unit.factor.equals(factor);
+        if (expectedType) {
+            const key = Quantity.vectorKey(vector);
+            const preferred = expectedType.possibleUnits.find((unit) => unit.vectorKey === key && matches(unit));
+            if (preferred) return preferred;
+        }
         const units = this._unitsByVectorKey.get(Quantity.vectorKey(vector)) || [];
-        return units.find((unit) => unit.factor && factor && unit.factor.equals(factor));
+        return units.find(matches);
     }
 
     /**

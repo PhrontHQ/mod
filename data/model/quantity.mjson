@@ -3,7 +3,7 @@
         "prototype": "core/meta/module-object-descriptor",
         "values": {
             "name": "Quantity",
-            "description": "A quantity (VIM 1.1): a value with a unit, typed by a quantity type. Quantity types (VIM 1.2, e.g. Length, Speed, Ratio) are prototype instances of this same class, reached through 'type'. Derived types carry a composition of base types (dimensional algebra, VIM 1.7). Replaces PhysicalQuantity and PhysicalDimension.",
+            "description": "A quantity (VIM 1.1): a value with a unit, typed by a quantity type. Quantity types (VIM 1.2, e.g. Length, Speed, Ratio) are prototype instances of this same class, reached through 'type'. Derived types carry their quantity dimension (VIM 1.7) as baseQuantityExponents. Replaces PhysicalQuantity and PhysicalDimension.",
             "propertyDescriptors": [
                 {
                     "@": "name"
@@ -24,10 +24,13 @@
                     "@": "possibleUnits"
                 },
                 {
-                    "@": "wholeNumbers"
+                    "@": "isIntegerQuantity"
                 },
                 {
-                    "@": "composition"
+                    "@": "isDifference"
+                },
+                {
+                    "@": "baseQuantityExponents"
                 },
                 {
                     "@": "canonicalValue"
@@ -42,6 +45,12 @@
                 },
                 {
                     "@": "prototypeHasNoValueRule"
+                },
+                {
+                    "@": "valueIsFiniteRule"
+                },
+                {
+                    "@": "valueIsIntegerRule"
                 }
             ],
             "objectDescriptorModule": {
@@ -68,8 +77,8 @@
     "UnitDescriptor": {
         "object": "./unit.mjson"
     },
-    "QuantityCompositionEntryDescriptor": {
-        "object": "./quantity-composition-entry.mjson"
+    "QuantityBaseExponentDescriptor": {
+        "object": "./quantity-base-exponent.mjson"
     },
     "name": {
         "prototype": "core/meta/property-descriptor",
@@ -87,7 +96,7 @@
             "name": "value",
             "valueType": "number",
             "cardinality": 1,
-            "description": "The magnitude, in 'unit'. Unset on quantity types (prototypes carry no operational data)."
+            "description": "The magnitude, in 'unit'. Finite: NaN and ±Infinity can't be stored. A number stands for its shortest decimal form, as JSON writes it. Unset on quantity types (prototypes carry no operational data)."
         }
     },
     "type": {
@@ -100,7 +109,7 @@
                 "@": "root"
             },
             "inversePropertyName": "typeInstances",
-            "description": "The quantity type of this quantity (e.g. Length), or for a type, the type it specializes (e.g. Scrap rate -> Ratio). Unset only on root base types."
+            "description": "The quantity type of this quantity (e.g. Length), or for a type, the type it specializes (e.g. Scrap rate -> Ratio). Unset only on root base types. Embedded quantity values don't update the inverse: see typeInstances."
         }
     },
     "typeInstances": {
@@ -113,7 +122,7 @@
                 "@": "root"
             },
             "inversePropertyName": "type",
-            "description": "Quantities and quantity types whose type is this one."
+            "description": "Quantity types whose type is this one. Quantity values are embedded in the objects holding them, have no identity of their own, and aren't listed: their mapping doesn't maintain this inverse."
         }
     },
     "unit": {
@@ -137,7 +146,7 @@
             "valueDescriptor": {
                 "@": "UnitDescriptor"
             },
-            "description": "On quantity types: hand-curated whitelist of units this type adds. Each unit's composition must match the type's."
+            "description": "On quantity types: hand-curated whitelist of units this type adds. Each unit's baseQuantityExponents must give the same vector as the type's."
         }
     },
     "possibleUnits": {
@@ -154,25 +163,33 @@
             "description": "Derived: ownPossibleUnits merged along the type chain."
         }
     },
-    "wholeNumbers": {
+    "isIntegerQuantity": {
         "prototype": "core/meta/property-descriptor",
         "values": {
-            "name": "wholeNumbers",
+            "name": "isIntegerQuantity",
             "valueType": "boolean",
-            "description": "Value domain, not presentation: true if values are integers (e.g. Count). A QuantityToStringConverter shows them with no decimals unless its numberConverter's decimals is set."
+            "description": "On quantity types: true if values are integers (Count, DART cases). Value domain, not presentation: values that aren't integers are refused. Inherited along the type chain; quantity values read it from their type (quantity.type.isIntegerQuantity). A QuantityToStringConverter shows them with no decimals unless its numberConverter's decimals is set."
         }
     },
-    "composition": {
+    "isDifference": {
         "prototype": "core/meta/property-descriptor",
         "values": {
-            "name": "composition",
+            "name": "isDifference",
+            "valueType": "boolean",
+            "description": "On quantity types: true for a difference between two values on an offset scale (Temperature difference). Its values convert with the unit's factor only, ignoring the offset: 10 °C of difference is 10 K. Inherited along the type chain; quantity values read it from their type. Absolute values on a scale with a difference type: absolute − absolute is a difference, absolute ± difference is absolute, absolute + absolute is refused."
+        }
+    },
+    "baseQuantityExponents": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "baseQuantityExponents",
             "valueType": "array",
             "cardinality": -1,
             "valueDescriptor": {
-                "@": "QuantityCompositionEntryDescriptor"
+                "@": "QuantityBaseExponentDescriptor"
             },
-            "inversePropertyName": "derivedType",
-            "description": "Dimensional algebra (VIM 1.7) of a derived type: (base type, exponent) pairs, e.g. Speed = [{Length, 1}, {Time, -1}]. Empty on base types. Reading it returns this type's own entries, else its type's. Ratio is seeded as [{Count, 1}, {Count, -1}], i.e. the zero vector."
+            "inversePropertyName": "derivedQuantityType",
+            "description": "On quantity types: the quantity dimension (VIM 1.7) of a derived type, as the exponent of each base quantity it's derived from, e.g. Speed: [{Length, 1}, {Time, −1}]. Entries point to base types only. Unset on base types: each is its own axis. Subtypes (Scrap rate → Ratio) inherit their type's and leave it unset. Ratio is [{Count, 1}, {Count, −1}]: dimensionless (the zero vector) but derived, so it isn't an axis of its own. Inverse of QuantityBaseExponent.derivedQuantityType."
         }
     },
     "canonicalValue": {
@@ -181,7 +198,7 @@
             "name": "canonicalValue",
             "valueType": "number",
             "readOnly": true,
-            "description": "'value' converted to the canonical unit of its vector (conversion factor 1). Stored as the 'Canonical' embedded column, computed by the worker in SQL; never trusted from the client."
+            "description": "'value' converted to the canonical unit of its vector (factor 1, no offset), exactly and rounded once to the nearest double; differences convert with the factor only. Stored with the embedded value, computed by the worker in JavaScript from value and unit when saving; never taken from the client. Unset when the unit has no conversion factor (currencies)."
         }
     },
     "unitInPossibleUnitsRule": {
@@ -222,6 +239,46 @@
         "prototype": "core/criteria",
         "values": {
             "expression": "!isType || value == null"
+        }
+    },
+    "valueIsFiniteRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "valueIsFinite",
+            "message": "The value must be a finite number.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "valueIsFiniteCriteria"
+            }
+        }
+    },
+    "valueIsFiniteCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "value == null || hasFiniteValue"
+        }
+    },
+    "valueIsIntegerRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "valueIsInteger",
+            "message": "This quantity type only has integer values.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "valueIsIntegerCriteria"
+            }
+        }
+    },
+    "valueIsIntegerCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "value == null || !type || !type.isIntegerQuantity || isValueInteger"
         }
     }
 }

@@ -1,0 +1,797 @@
+{
+    "root": {
+        "value": {
+            "count": {"@": "countType"},
+            "length": {"@": "lengthType"},
+            "mass": {"@": "massType"},
+            "time": {"@": "timeType"},
+            "electricCurrent": {"@": "electricCurrentType"},
+            "temperature": {"@": "temperatureType"},
+            "amountOfSubstance": {"@": "amountOfSubstanceType"},
+            "luminousIntensity": {"@": "luminousIntensityType"},
+            "information": {"@": "informationType"},
+            "money": {"@": "moneyType"},
+            "temperatureDifference": {"@": "temperatureDifferenceType"},
+            "ratio": {"@": "ratioType"},
+            "area": {"@": "areaType"},
+            "volume": {"@": "volumeType"},
+            "speed": {"@": "speedType"},
+            "acceleration": {"@": "accelerationType"},
+            "frequency": {"@": "frequencyType"},
+            "countRate": {"@": "countRateType"},
+            "force": {"@": "forceType"},
+            "pressure": {"@": "pressureType"},
+            "energy": {"@": "energyType"},
+            "torque": {"@": "torqueType"},
+            "power": {"@": "powerType"},
+            "density": {"@": "densityType"},
+            "volumetricFlowRate": {"@": "volumetricFlowRateType"},
+            "massFlowRate": {"@": "massFlowRateType"},
+            "electricCharge": {"@": "electricChargeType"},
+            "voltage": {"@": "voltageType"},
+            "electricResistance": {"@": "electricResistanceType"},
+            "illuminance": {"@": "illuminanceType"},
+            "molarConcentration": {"@": "molarConcentrationType"},
+            "dataRate": {"@": "dataRateType"}
+        }
+    },
+    "unitsByIdentifier": {
+        "object": "../unit/main.mjson"
+    },
+    "countType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-fa9d-7027-9831-9bd45396513b",
+            "identifier": "count",
+            "name": "Count",
+            "isType": true,
+            "isIntegerQuantity": true,
+            "description": "Number of discrete things: cases, defects, people, parts.",
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.count, @unitsByIdentifier.dozen]"}
+        }
+    },
+    "lengthType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-fa9e-7c01-910c-ceb561d92694",
+            "identifier": "length",
+            "name": "Length",
+            "isType": true,
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.meter, @unitsByIdentifier.kilometer, @unitsByIdentifier.centimeter, @unitsByIdentifier.millimeter, @unitsByIdentifier.micrometer, @unitsByIdentifier.nanometer, @unitsByIdentifier.inch, @unitsByIdentifier.thou, @unitsByIdentifier.foot, @unitsByIdentifier.yard, @unitsByIdentifier.mile, @unitsByIdentifier.nauticalMile]"}
+        }
+    },
+    "massType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-fa9f-716d-b7eb-dc1fc62092a0",
+            "identifier": "mass",
+            "name": "Mass",
+            "isType": true,
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.kilogram, @unitsByIdentifier.gram, @unitsByIdentifier.milligram, @unitsByIdentifier.microgram, @unitsByIdentifier.tonne, @unitsByIdentifier.pound, @unitsByIdentifier.ounce, @unitsByIdentifier.shortTon, @unitsByIdentifier.longTon]"}
+        }
+    },
+    "timeType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-faa0-7b07-b175-323a93a7c0fa",
+            "identifier": "time",
+            "name": "Time",
+            "isType": true,
+            "description": "Durations. No month or year units: their length varies.",
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.second, @unitsByIdentifier.millisecond, @unitsByIdentifier.microsecond, @unitsByIdentifier.minute, @unitsByIdentifier.hour, @unitsByIdentifier.day, @unitsByIdentifier.week]"}
+        }
+    },
+    "electricCurrentType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-faa1-7345-8c10-2d81d9956cac",
+            "identifier": "electricCurrent",
+            "name": "Electric current",
+            "isType": true,
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.ampere, @unitsByIdentifier.milliampere, @unitsByIdentifier.microampere, @unitsByIdentifier.kiloampere]"}
+        }
+    },
+    "temperatureType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-faa2-783c-9d72-174df3d1170b",
+            "identifier": "temperature",
+            "name": "Temperature",
+            "isType": true,
+            "description": "Thermodynamic (absolute) temperature. Units on an offset scale (°C, °F) convert with a factor and an offset.",
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.kelvin, @unitsByIdentifier.celsius, @unitsByIdentifier.fahrenheit, @unitsByIdentifier.degreeRankine]"}
+        }
+    },
+    "amountOfSubstanceType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-faa3-7ae0-8fbd-7c29394085f7",
+            "identifier": "amountOfSubstance",
+            "name": "Amount of substance",
+            "isType": true,
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.mole, @unitsByIdentifier.millimole, @unitsByIdentifier.micromole, @unitsByIdentifier.kilomole]"}
+        }
+    },
+    "luminousIntensityType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-faa4-7d24-b023-606d6bce51df",
+            "identifier": "luminousIntensity",
+            "name": "Luminous intensity",
+            "isType": true,
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.candela]"}
+        }
+    },
+    "informationType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-faa5-7120-8c8e-5fb90175f1b8",
+            "identifier": "information",
+            "name": "Information",
+            "isType": true,
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.bit, @unitsByIdentifier.byte, @unitsByIdentifier.kilobit, @unitsByIdentifier.megabit, @unitsByIdentifier.gigabit, @unitsByIdentifier.kilobyte, @unitsByIdentifier.megabyte, @unitsByIdentifier.gigabyte, @unitsByIdentifier.terabyte, @unitsByIdentifier.petabyte, @unitsByIdentifier.kibibyte, @unitsByIdentifier.mebibyte, @unitsByIdentifier.gibibyte, @unitsByIdentifier.tebibyte]"}
+        }
+    },
+    "moneyType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-faa6-7f85-bc9b-e9143c50adb0",
+            "identifier": "money",
+            "name": "Money",
+            "isType": true,
+            "description": "Monetary amounts. Currencies have no fixed conversion factor to each other.",
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.AFN, @unitsByIdentifier.EUR, @unitsByIdentifier.ALL, @unitsByIdentifier.DZD, @unitsByIdentifier.USD, @unitsByIdentifier.AOA, @unitsByIdentifier.XCD, @unitsByIdentifier.XAD, @unitsByIdentifier.ARS, @unitsByIdentifier.AMD, @unitsByIdentifier.AWG, @unitsByIdentifier.AUD, @unitsByIdentifier.AZN, @unitsByIdentifier.BSD, @unitsByIdentifier.BHD, @unitsByIdentifier.BDT, @unitsByIdentifier.BBD, @unitsByIdentifier.BYN, @unitsByIdentifier.BZD, @unitsByIdentifier.XOF, @unitsByIdentifier.BMD, @unitsByIdentifier.INR, @unitsByIdentifier.BTN, @unitsByIdentifier.BOB, @unitsByIdentifier.BOV, @unitsByIdentifier.BAM, @unitsByIdentifier.BWP, @unitsByIdentifier.NOK, @unitsByIdentifier.BRL, @unitsByIdentifier.BND, @unitsByIdentifier.BIF, @unitsByIdentifier.CVE, @unitsByIdentifier.KHR, @unitsByIdentifier.XAF, @unitsByIdentifier.CAD, @unitsByIdentifier.KYD, @unitsByIdentifier.CLP, @unitsByIdentifier.CLF, @unitsByIdentifier.CNY, @unitsByIdentifier.COP, @unitsByIdentifier.COU, @unitsByIdentifier.KMF, @unitsByIdentifier.CDF, @unitsByIdentifier.NZD, @unitsByIdentifier.CRC, @unitsByIdentifier.CUP, @unitsByIdentifier.XCG, @unitsByIdentifier.CZK, @unitsByIdentifier.DKK, @unitsByIdentifier.DJF, @unitsByIdentifier.DOP, @unitsByIdentifier.EGP, @unitsByIdentifier.SVC, @unitsByIdentifier.ERN, @unitsByIdentifier.SZL, @unitsByIdentifier.ETB, @unitsByIdentifier.FKP, @unitsByIdentifier.FJD, @unitsByIdentifier.XPF, @unitsByIdentifier.GMD, @unitsByIdentifier.GEL, @unitsByIdentifier.GHS, @unitsByIdentifier.GIP, @unitsByIdentifier.GTQ, @unitsByIdentifier.GBP, @unitsByIdentifier.GNF, @unitsByIdentifier.GYD, @unitsByIdentifier.HTG, @unitsByIdentifier.HNL, @unitsByIdentifier.HKD, @unitsByIdentifier.HUF, @unitsByIdentifier.ISK, @unitsByIdentifier.IDR, @unitsByIdentifier.XDR, @unitsByIdentifier.IRR, @unitsByIdentifier.IQD, @unitsByIdentifier.ILS, @unitsByIdentifier.JMD, @unitsByIdentifier.JPY, @unitsByIdentifier.JOD, @unitsByIdentifier.KZT, @unitsByIdentifier.KES, @unitsByIdentifier.KPW, @unitsByIdentifier.KRW, @unitsByIdentifier.KWD, @unitsByIdentifier.KGS, @unitsByIdentifier.LAK, @unitsByIdentifier.LBP, @unitsByIdentifier.LSL, @unitsByIdentifier.ZAR, @unitsByIdentifier.LRD, @unitsByIdentifier.LYD, @unitsByIdentifier.CHF, @unitsByIdentifier.MOP, @unitsByIdentifier.MKD, @unitsByIdentifier.MGA, @unitsByIdentifier.MWK, @unitsByIdentifier.MYR, @unitsByIdentifier.MVR, @unitsByIdentifier.MRU, @unitsByIdentifier.MUR, @unitsByIdentifier.XUA, @unitsByIdentifier.MXN, @unitsByIdentifier.MXV, @unitsByIdentifier.MDL, @unitsByIdentifier.MNT, @unitsByIdentifier.MAD, @unitsByIdentifier.MZN, @unitsByIdentifier.MMK, @unitsByIdentifier.NAD, @unitsByIdentifier.NPR, @unitsByIdentifier.NIO, @unitsByIdentifier.NGN, @unitsByIdentifier.OMR, @unitsByIdentifier.PKR, @unitsByIdentifier.PAB, @unitsByIdentifier.PGK, @unitsByIdentifier.PYG, @unitsByIdentifier.PEN, @unitsByIdentifier.PHP, @unitsByIdentifier.PLN, @unitsByIdentifier.QAR, @unitsByIdentifier.RON, @unitsByIdentifier.RUB, @unitsByIdentifier.RWF, @unitsByIdentifier.SHP, @unitsByIdentifier.WST, @unitsByIdentifier.STN, @unitsByIdentifier.SAR, @unitsByIdentifier.RSD, @unitsByIdentifier.SCR, @unitsByIdentifier.SLE, @unitsByIdentifier.SGD, @unitsByIdentifier.XSU, @unitsByIdentifier.SBD, @unitsByIdentifier.SOS, @unitsByIdentifier.SSP, @unitsByIdentifier.LKR, @unitsByIdentifier.SDG, @unitsByIdentifier.SRD, @unitsByIdentifier.SEK, @unitsByIdentifier.CHE, @unitsByIdentifier.CHW, @unitsByIdentifier.SYP, @unitsByIdentifier.TWD, @unitsByIdentifier.TJS, @unitsByIdentifier.TZS, @unitsByIdentifier.THB, @unitsByIdentifier.TOP, @unitsByIdentifier.TTD, @unitsByIdentifier.TND, @unitsByIdentifier.TRY, @unitsByIdentifier.TMT, @unitsByIdentifier.UGX, @unitsByIdentifier.UAH, @unitsByIdentifier.AED, @unitsByIdentifier.USN, @unitsByIdentifier.UYU, @unitsByIdentifier.UYI, @unitsByIdentifier.UYW, @unitsByIdentifier.UZS, @unitsByIdentifier.VUV, @unitsByIdentifier.VES, @unitsByIdentifier.VED, @unitsByIdentifier.VND, @unitsByIdentifier.YER, @unitsByIdentifier.ZMW, @unitsByIdentifier.ZWG, @unitsByIdentifier.XBA, @unitsByIdentifier.XBB, @unitsByIdentifier.XBC, @unitsByIdentifier.XBD, @unitsByIdentifier.XTS, @unitsByIdentifier.XXX, @unitsByIdentifier.XAU, @unitsByIdentifier.XPD, @unitsByIdentifier.XPT, @unitsByIdentifier.XAG]"}
+        }
+    },
+    "temperatureDifferenceType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-faa7-794e-b334-60e3a0e49b77",
+            "identifier": "temperatureDifference",
+            "name": "Temperature difference",
+            "isType": true,
+            "type": {"@": "temperatureType"},
+            "description": "A difference between two temperatures. Inherits Temperature's units, which convert with their factor only: 10 °C of difference is 10 K.",
+            "isDifference": true
+        }
+    },
+    "ratioType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-faa8-7364-ac3f-6a57d2d750f3",
+            "identifier": "ratio",
+            "name": "Ratio",
+            "isType": true,
+            "description": "Dimensionless ratio of two quantities of the same kind.",
+            "baseQuantityExponents": [
+                {"@": "ratioType_count"},
+                {"@": "ratioType_countInverse"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.one, @unitsByIdentifier.percent, @unitsByIdentifier.permille, @unitsByIdentifier.partPerMillion, @unitsByIdentifier.partPerBillion]"}
+        }
+    },
+    "ratioType_count": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "countType"},
+            "exponent": 1
+        }
+    },
+    "ratioType_countInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "countType"},
+            "exponent": -1
+        }
+    },
+    "areaType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-faa9-7172-b1c3-a804794b8efd",
+            "identifier": "area",
+            "name": "Area",
+            "isType": true,
+            "baseQuantityExponents": [
+                {"@": "areaType_length"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.squareMeter, @unitsByIdentifier.squareKilometer, @unitsByIdentifier.squareCentimeter, @unitsByIdentifier.squareMillimeter, @unitsByIdentifier.hectare, @unitsByIdentifier.squareInch, @unitsByIdentifier.squareFoot, @unitsByIdentifier.squareYard, @unitsByIdentifier.acre, @unitsByIdentifier.squareMile]"}
+        }
+    },
+    "areaType_length": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "lengthType"},
+            "exponent": 2
+        }
+    },
+    "volumeType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-faaa-74fd-a00a-2b7d6839364a",
+            "identifier": "volume",
+            "name": "Volume",
+            "isType": true,
+            "baseQuantityExponents": [
+                {"@": "volumeType_length"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.cubicMeter, @unitsByIdentifier.liter, @unitsByIdentifier.milliliter, @unitsByIdentifier.hectoliter, @unitsByIdentifier.cubicCentimeter, @unitsByIdentifier.cubicMillimeter, @unitsByIdentifier.cubicInch, @unitsByIdentifier.cubicFoot, @unitsByIdentifier.cubicYard, @unitsByIdentifier.usGallon, @unitsByIdentifier.usQuart, @unitsByIdentifier.usPint, @unitsByIdentifier.usFluidOunce, @unitsByIdentifier.imperialGallon, @unitsByIdentifier.imperialPint, @unitsByIdentifier.oilBarrel]"}
+        }
+    },
+    "volumeType_length": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "lengthType"},
+            "exponent": 3
+        }
+    },
+    "speedType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-faab-72c5-a507-e26391c5b2a1",
+            "identifier": "speed",
+            "name": "Speed",
+            "isType": true,
+            "baseQuantityExponents": [
+                {"@": "speedType_length"},
+                {"@": "speedType_timeInverse"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.meterPerSecond, @unitsByIdentifier.kilometerPerHour, @unitsByIdentifier.milePerHour, @unitsByIdentifier.knot, @unitsByIdentifier.footPerSecond, @unitsByIdentifier.footPerMinute, @unitsByIdentifier.meterPerMinute, @unitsByIdentifier.millimeterPerSecond, @unitsByIdentifier.inchPerSecond]"}
+        }
+    },
+    "speedType_length": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "lengthType"},
+            "exponent": 1
+        }
+    },
+    "speedType_timeInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "timeType"},
+            "exponent": -1
+        }
+    },
+    "accelerationType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-faac-7d67-b253-e2ee6d9e38c5",
+            "identifier": "acceleration",
+            "name": "Acceleration",
+            "isType": true,
+            "baseQuantityExponents": [
+                {"@": "accelerationType_length"},
+                {"@": "accelerationType_timeInverse"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.meterPerSecondSquared, @unitsByIdentifier.standardGravity, @unitsByIdentifier.footPerSecondSquared]"}
+        }
+    },
+    "accelerationType_length": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "lengthType"},
+            "exponent": 1
+        }
+    },
+    "accelerationType_timeInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "timeType"},
+            "exponent": -2
+        }
+    },
+    "frequencyType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-faad-72a1-92d8-a4b0ce04b1f1",
+            "identifier": "frequency",
+            "name": "Frequency",
+            "isType": true,
+            "baseQuantityExponents": [
+                {"@": "frequencyType_timeInverse"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.hertz, @unitsByIdentifier.kilohertz, @unitsByIdentifier.megahertz, @unitsByIdentifier.gigahertz, @unitsByIdentifier.revolutionPerMinute]"}
+        }
+    },
+    "frequencyType_timeInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "timeType"},
+            "exponent": -1
+        }
+    },
+    "countRateType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-faae-7292-9c46-371fd158307f",
+            "identifier": "countRate",
+            "name": "Count rate",
+            "isType": true,
+            "description": "Number of things per unit of time: events per hour, cases per hours worked, jobs per hour.",
+            "baseQuantityExponents": [
+                {"@": "countRateType_count"},
+                {"@": "countRateType_timeInverse"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.perSecond, @unitsByIdentifier.perMinute, @unitsByIdentifier.perHour, @unitsByIdentifier.perDay, @unitsByIdentifier.perWeek]"}
+        }
+    },
+    "countRateType_count": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "countType"},
+            "exponent": 1
+        }
+    },
+    "countRateType_timeInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "timeType"},
+            "exponent": -1
+        }
+    },
+    "forceType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-faaf-7289-85d2-eb1b0f0fea7c",
+            "identifier": "force",
+            "name": "Force",
+            "isType": true,
+            "baseQuantityExponents": [
+                {"@": "forceType_mass"},
+                {"@": "forceType_length"},
+                {"@": "forceType_timeInverse"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.newton, @unitsByIdentifier.kilonewton, @unitsByIdentifier.poundForce, @unitsByIdentifier.kilogramForce]"}
+        }
+    },
+    "forceType_mass": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "massType"},
+            "exponent": 1
+        }
+    },
+    "forceType_length": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "lengthType"},
+            "exponent": 1
+        }
+    },
+    "forceType_timeInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "timeType"},
+            "exponent": -2
+        }
+    },
+    "pressureType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-fab0-723e-b90c-62c096dcea00",
+            "identifier": "pressure",
+            "name": "Pressure",
+            "isType": true,
+            "baseQuantityExponents": [
+                {"@": "pressureType_mass"},
+                {"@": "pressureType_lengthInverse"},
+                {"@": "pressureType_timeInverse"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.pascal, @unitsByIdentifier.kilopascal, @unitsByIdentifier.megapascal, @unitsByIdentifier.bar, @unitsByIdentifier.millibar, @unitsByIdentifier.poundPerSquareInch, @unitsByIdentifier.atmosphere, @unitsByIdentifier.torr, @unitsByIdentifier.millimeterOfMercury, @unitsByIdentifier.inchOfMercury]"}
+        }
+    },
+    "pressureType_mass": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "massType"},
+            "exponent": 1
+        }
+    },
+    "pressureType_lengthInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "lengthType"},
+            "exponent": -1
+        }
+    },
+    "pressureType_timeInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "timeType"},
+            "exponent": -2
+        }
+    },
+    "energyType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-fab1-74df-a93f-9291d122e9d4",
+            "identifier": "energy",
+            "name": "Energy",
+            "isType": true,
+            "baseQuantityExponents": [
+                {"@": "energyType_mass"},
+                {"@": "energyType_length"},
+                {"@": "energyType_timeInverse"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.joule, @unitsByIdentifier.kilojoule, @unitsByIdentifier.megajoule, @unitsByIdentifier.wattHour, @unitsByIdentifier.kilowattHour, @unitsByIdentifier.megawattHour, @unitsByIdentifier.calorie, @unitsByIdentifier.kilocalorie, @unitsByIdentifier.britishThermalUnit]"}
+        }
+    },
+    "energyType_mass": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "massType"},
+            "exponent": 1
+        }
+    },
+    "energyType_length": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "lengthType"},
+            "exponent": 2
+        }
+    },
+    "energyType_timeInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "timeType"},
+            "exponent": -2
+        }
+    },
+    "torqueType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-fab2-75cb-ac67-303ff4f1353a",
+            "identifier": "torque",
+            "name": "Torque",
+            "isType": true,
+            "description": "Same dimension as Energy; told apart by type.",
+            "baseQuantityExponents": [
+                {"@": "torqueType_mass"},
+                {"@": "torqueType_length"},
+                {"@": "torqueType_timeInverse"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.newtonMeter, @unitsByIdentifier.poundForceFoot, @unitsByIdentifier.poundForceInch]"}
+        }
+    },
+    "torqueType_mass": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "massType"},
+            "exponent": 1
+        }
+    },
+    "torqueType_length": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "lengthType"},
+            "exponent": 2
+        }
+    },
+    "torqueType_timeInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "timeType"},
+            "exponent": -2
+        }
+    },
+    "powerType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-fab3-7148-a1ac-9e2462abc4e7",
+            "identifier": "power",
+            "name": "Power",
+            "isType": true,
+            "baseQuantityExponents": [
+                {"@": "powerType_mass"},
+                {"@": "powerType_length"},
+                {"@": "powerType_timeInverse"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.watt, @unitsByIdentifier.kilowatt, @unitsByIdentifier.megawatt, @unitsByIdentifier.horsepower, @unitsByIdentifier.metricHorsepower, @unitsByIdentifier.btuPerHour]"}
+        }
+    },
+    "powerType_mass": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "massType"},
+            "exponent": 1
+        }
+    },
+    "powerType_length": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "lengthType"},
+            "exponent": 2
+        }
+    },
+    "powerType_timeInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "timeType"},
+            "exponent": -3
+        }
+    },
+    "densityType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-fab4-7824-b482-8fea19f63536",
+            "identifier": "density",
+            "name": "Density",
+            "isType": true,
+            "baseQuantityExponents": [
+                {"@": "densityType_mass"},
+                {"@": "densityType_lengthInverse"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.kilogramPerCubicMeter, @unitsByIdentifier.gramPerLiter, @unitsByIdentifier.gramPerCubicCentimeter, @unitsByIdentifier.kilogramPerLiter, @unitsByIdentifier.poundPerCubicFoot]"}
+        }
+    },
+    "densityType_mass": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "massType"},
+            "exponent": 1
+        }
+    },
+    "densityType_lengthInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "lengthType"},
+            "exponent": -3
+        }
+    },
+    "volumetricFlowRateType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-fab5-736c-8789-b3d6173253d5",
+            "identifier": "volumetricFlowRate",
+            "name": "Volumetric flow rate",
+            "isType": true,
+            "baseQuantityExponents": [
+                {"@": "volumetricFlowRateType_length"},
+                {"@": "volumetricFlowRateType_timeInverse"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.cubicMeterPerSecond, @unitsByIdentifier.cubicMeterPerHour, @unitsByIdentifier.literPerSecond, @unitsByIdentifier.literPerMinute, @unitsByIdentifier.literPerHour, @unitsByIdentifier.usGallonPerMinute, @unitsByIdentifier.cubicFootPerMinute]"}
+        }
+    },
+    "volumetricFlowRateType_length": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "lengthType"},
+            "exponent": 3
+        }
+    },
+    "volumetricFlowRateType_timeInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "timeType"},
+            "exponent": -1
+        }
+    },
+    "massFlowRateType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-fab6-7211-8bad-601b0b936d7e",
+            "identifier": "massFlowRate",
+            "name": "Mass flow rate",
+            "isType": true,
+            "baseQuantityExponents": [
+                {"@": "massFlowRateType_mass"},
+                {"@": "massFlowRateType_timeInverse"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.kilogramPerSecond, @unitsByIdentifier.kilogramPerHour, @unitsByIdentifier.tonnePerHour, @unitsByIdentifier.poundPerHour]"}
+        }
+    },
+    "massFlowRateType_mass": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "massType"},
+            "exponent": 1
+        }
+    },
+    "massFlowRateType_timeInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "timeType"},
+            "exponent": -1
+        }
+    },
+    "electricChargeType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-fab7-760e-9f69-9b5713c5e1c9",
+            "identifier": "electricCharge",
+            "name": "Electric charge",
+            "isType": true,
+            "baseQuantityExponents": [
+                {"@": "electricChargeType_electricCurrent"},
+                {"@": "electricChargeType_time"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.coulomb, @unitsByIdentifier.ampereHour, @unitsByIdentifier.milliampereHour]"}
+        }
+    },
+    "electricChargeType_electricCurrent": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "electricCurrentType"},
+            "exponent": 1
+        }
+    },
+    "electricChargeType_time": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "timeType"},
+            "exponent": 1
+        }
+    },
+    "voltageType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-fab8-77fb-8072-79cb82de11be",
+            "identifier": "voltage",
+            "name": "Voltage",
+            "isType": true,
+            "baseQuantityExponents": [
+                {"@": "voltageType_mass"},
+                {"@": "voltageType_length"},
+                {"@": "voltageType_timeInverse"},
+                {"@": "voltageType_electricCurrentInverse"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.volt, @unitsByIdentifier.millivolt, @unitsByIdentifier.kilovolt]"}
+        }
+    },
+    "voltageType_mass": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "massType"},
+            "exponent": 1
+        }
+    },
+    "voltageType_length": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "lengthType"},
+            "exponent": 2
+        }
+    },
+    "voltageType_timeInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "timeType"},
+            "exponent": -3
+        }
+    },
+    "voltageType_electricCurrentInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "electricCurrentType"},
+            "exponent": -1
+        }
+    },
+    "electricResistanceType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-fab9-7645-bea3-fccd2e4e9f72",
+            "identifier": "electricResistance",
+            "name": "Electric resistance",
+            "isType": true,
+            "baseQuantityExponents": [
+                {"@": "electricResistanceType_mass"},
+                {"@": "electricResistanceType_length"},
+                {"@": "electricResistanceType_timeInverse"},
+                {"@": "electricResistanceType_electricCurrentInverse"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.ohm, @unitsByIdentifier.milliohm, @unitsByIdentifier.kiloohm, @unitsByIdentifier.megaohm]"}
+        }
+    },
+    "electricResistanceType_mass": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "massType"},
+            "exponent": 1
+        }
+    },
+    "electricResistanceType_length": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "lengthType"},
+            "exponent": 2
+        }
+    },
+    "electricResistanceType_timeInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "timeType"},
+            "exponent": -3
+        }
+    },
+    "electricResistanceType_electricCurrentInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "electricCurrentType"},
+            "exponent": -2
+        }
+    },
+    "illuminanceType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-faba-7929-8ce1-ba2548aac0f3",
+            "identifier": "illuminance",
+            "name": "Illuminance",
+            "isType": true,
+            "baseQuantityExponents": [
+                {"@": "illuminanceType_luminousIntensity"},
+                {"@": "illuminanceType_lengthInverse"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.lux, @unitsByIdentifier.footCandle]"}
+        }
+    },
+    "illuminanceType_luminousIntensity": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "luminousIntensityType"},
+            "exponent": 1
+        }
+    },
+    "illuminanceType_lengthInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "lengthType"},
+            "exponent": -2
+        }
+    },
+    "molarConcentrationType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-fabb-72b1-ad12-3d863372e239",
+            "identifier": "molarConcentration",
+            "name": "Molar concentration",
+            "isType": true,
+            "baseQuantityExponents": [
+                {"@": "molarConcentrationType_amountOfSubstance"},
+                {"@": "molarConcentrationType_lengthInverse"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.molePerCubicMeter, @unitsByIdentifier.millimolePerLiter, @unitsByIdentifier.molePerLiter]"}
+        }
+    },
+    "molarConcentrationType_amountOfSubstance": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "amountOfSubstanceType"},
+            "exponent": 1
+        }
+    },
+    "molarConcentrationType_lengthInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "lengthType"},
+            "exponent": -3
+        }
+    },
+    "dataRateType": {
+        "prototype": "data/model/quantity",
+        "values": {
+            "uniqueId": "01a24a2f-fabc-74d9-be51-503ace98f7e4",
+            "identifier": "dataRate",
+            "name": "Data rate",
+            "isType": true,
+            "baseQuantityExponents": [
+                {"@": "dataRateType_information"},
+                {"@": "dataRateType_timeInverse"}
+            ],
+            "ownPossibleUnits": {"=": "[@unitsByIdentifier.bitPerSecond, @unitsByIdentifier.kilobitPerSecond, @unitsByIdentifier.megabitPerSecond, @unitsByIdentifier.gigabitPerSecond, @unitsByIdentifier.bytePerSecond, @unitsByIdentifier.megabytePerSecond]"}
+        }
+    },
+    "dataRateType_information": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "informationType"},
+            "exponent": 1
+        }
+    },
+    "dataRateType_timeInverse": {
+        "prototype": "data/model/quantity-base-exponent",
+        "values": {
+            "baseQuantityType": {"@": "timeType"},
+            "exponent": -1
+        }
+    }
+}

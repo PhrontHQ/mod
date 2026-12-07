@@ -3,11 +3,8 @@
         "prototype": "core/meta/module-object-descriptor",
         "values": {
             "name": "Unit",
-            "description": "A unit of measurement (VIM 1.9), with its composition in base quantity types and an exact conversion factor to the canonical unit of that composition.",
+            "description": "A unit of measurement (VIM 1.9), with the quantity dimension of what it measures, as baseQuantityExponents, and an exact conversion to the canonical unit of that dimension: canonical = value × conversionFactor + conversionOffset.",
             "propertyDescriptors": [
-                {
-                    "@": "identifier"
-                },
                 {
                     "@": "name"
                 },
@@ -18,7 +15,15 @@
                     "@": "conversionFactor"
                 },
                 {
-                    "@": "composition"
+                    "@": "conversionOffset"
+                },
+                {
+                    "@": "baseQuantityExponents"
+                }
+            ],
+            "validationRules": [
+                {
+                    "@": "conversionIsValidRule"
                 }
             ],
             "objectDescriptorModule": {
@@ -42,17 +47,8 @@
     "DataObjectDescriptor": {
         "object": "data/model/data-object.mjson"
     },
-    "UnitCompositionEntryDescriptor": {
-        "object": "./unit-composition-entry.mjson"
-    },
-    "identifier": {
-        "prototype": "core/meta/property-descriptor",
-        "values": {
-            "name": "identifier",
-            "valueType": "string",
-            "isSearchable": true,
-            "description": "Stable, code-friendly name, e.g. 'kilometerPerHour', so code can refer to seeded units."
-        }
+    "UnitBaseExponentDescriptor": {
+        "object": "./unit-base-exponent.mjson"
     },
     "name": {
         "prototype": "core/meta/property-descriptor",
@@ -77,20 +73,48 @@
         "values": {
             "name": "conversionFactor",
             "valueType": "string",
-            "description": "Exact factor to the canonical unit of the same composition, as a decimal string ('0.0254') or a ratio ('1000/3600'). '1' for canonical units. Unset for currencies: they have no fixed factor to each other."
+            "description": "Exact factor to the canonical unit of the same dimension, as a decimal string ('0.0254') or a ratio ('1000/3600'). '1' for canonical units. Not zero. Unset for currencies: they have no fixed factor to each other."
         }
     },
-    "composition": {
+    "conversionOffset": {
         "prototype": "core/meta/property-descriptor",
         "values": {
-            "name": "composition",
+            "name": "conversionOffset",
+            "valueType": "string",
+            "description": "Exact offset added after the factor, for units on an offset scale, as a decimal string or a ratio: '273.15' for °C, '45967/180' for °F (K = °C × 1 + 273.15). Unset means 0. Requires a conversionFactor. Ignored for differences (a quantity type with isDifference). A unit with an offset is never canonical and can't be multiplied."
+        }
+    },
+    "baseQuantityExponents": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "baseQuantityExponents",
             "valueType": "array",
             "cardinality": -1,
             "valueDescriptor": {
-                "@": "UnitCompositionEntryDescriptor"
+                "@": "UnitBaseExponentDescriptor"
             },
             "inversePropertyName": "unit",
-            "description": "Expression in base quantity types, mirroring quantity type compositions: km -> [{Length, 1}], km/h -> [{Length, 1}, {Time, -1}], % -> [{Count, 1}, {Count, -1}]."
+            "description": "The quantity dimension of the quantities this unit measures, as the exponent of each base quantity: km/h → [{Length, 1}, {Time, −1}], % → [{Count, 1}, {Count, −1}]. Entries point to base types only. Must give the same vector as each type listing this unit in ownPossibleUnits. Inverse of UnitBaseExponent.unit."
+        }
+    },
+    "conversionIsValidRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "conversionIsValid",
+            "message": "The conversion factor and offset must be decimals or ratios ('0.0254', '5/9'), the factor can't be zero, and an offset needs a factor.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "conversionIsValidCriteria"
+            }
+        }
+    },
+    "conversionIsValidCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "(!conversionFactor && !conversionOffset) || hasValidConversion"
         }
     }
 }

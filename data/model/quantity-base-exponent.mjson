@@ -1,0 +1,101 @@
+{
+    "root": {
+        "prototype": "core/meta/module-object-descriptor",
+        "values": {
+            "name": "QuantityBaseExponent",
+            "description": "One entry of a derived quantity type's baseQuantityExponents: a base quantity type and its exponent, e.g. Time, −1 in Speed. Embedded in the derived type.",
+            "propertyDescriptors": [
+                {
+                    "@": "derivedQuantityType"
+                },
+                {
+                    "@": "baseQuantityType"
+                },
+                {
+                    "@": "exponent"
+                }
+            ],
+            "validationRules": [
+                {
+                    "@": "baseQuantityTypeIsBaseTypeRule"
+                }
+            ],
+            "objectDescriptorModule": {
+                "%": "./quantity-base-exponent.mjson"
+            },
+            "exportName": "QuantityBaseExponent",
+            "module": {
+                "%": "./quantity-base-exponent"
+            },
+            "object": {
+                "@": "QuantityBaseExponentPrototype"
+            },
+            "parent": {
+                "@": "DataObjectDescriptor"
+            }
+        }
+    },
+    "QuantityBaseExponentPrototype": {
+        "object": "./quantity-base-exponent"
+    },
+    "DataObjectDescriptor": {
+        "object": "data/model/data-object.mjson"
+    },
+    "QuantityDescriptor": {
+        "object": "./quantity.mjson"
+    },
+    "derivedQuantityType": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "derivedQuantityType",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "QuantityDescriptor"
+            },
+            "inversePropertyName": "baseQuantityExponents",
+            "description": "The derived quantity type whose dimension this entry is part of, e.g. Speed. Inverse of Quantity.baseQuantityExponents."
+        }
+    },
+    "baseQuantityType": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "baseQuantityType",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "QuantityDescriptor"
+            },
+            "description": "The base quantity type raised to 'exponent', e.g. Time in Speed's {Time, −1}. Not a derived type. A reference to a quantity type, not this entry's own 'type': one-way, no inverse on Quantity."
+        }
+    },
+    "exponent": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "exponent",
+            "valueType": "number",
+            "cardinality": 1,
+            "description": "Integer exponent, e.g. −1 for Time in Speed."
+        }
+    },
+    "baseQuantityTypeIsBaseTypeRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "baseQuantityTypeIsBaseType",
+            "message": "baseQuantityType must be a base quantity type, not a derived one.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "baseQuantityTypeIsBaseTypeCriteria"
+            }
+        }
+    },
+    "baseQuantityTypeIsBaseTypeCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!baseQuantityType || !baseQuantityType.isDerived"
+        }
+    }
+}
