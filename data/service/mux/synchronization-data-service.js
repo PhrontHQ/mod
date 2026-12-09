@@ -600,6 +600,10 @@ exports.SynchronizationDataService = class SynchronizationDataService extends Mu
         }
     }
 
+    _canCombineReadOperation(readOperation) {
+        return false
+    }
+
     captureSynchronizationDataServiceReadUpdateOperation(readUpdateOperation) {
         //console.log("captureSynchronizationDataServiceReadUpdateOperation "+readUpdateOperation.id, readUpdateOperation);
     }
@@ -768,10 +772,6 @@ exports.SynchronizationDataService = class SynchronizationDataService extends Mu
 
 
         // mappedObjects.push(dataObject);
-
-        // if (objectDescriptor.name === "Person" && rawData.id === "8b286280-6944-432f-8940-39be0117b14f") {
-        //     debugger;
-        // }
 
         /*
             We're syncing, so we need to grab as much data as we can if we have no guidelines
@@ -1181,8 +1181,8 @@ exports.SynchronizationDataService = class SynchronizationDataService extends Mu
 
                 if (!serializeMapping && Promise.is(iMappingResult)) {
                     (mappingPromises || (mappingPromises = [])).push(iMappingResult);
-                } else {
-                    console.log("We shouldn't be here");
+                } else if (!serializeMapping) {
+                    console.warn(`SynchronizationDataService: mapping ${objectDescriptor.name} raw data ${i} from ${rawDataService.identifier} for ReadCompletedOperation ${readCompletedOperation.id} didn't return a promise; its object won't be saved`, rawData[i], iMappingResult);
                 } 
             }
 
@@ -1380,6 +1380,44 @@ exports.SynchronizationDataService = class SynchronizationDataService extends Mu
         }
 
         /*
+            Completion carrying already mapped data objects rather than raw data, such as the completion of one of
+            the original read operations of a combined read operation.
+
+            When a RawDataService combines read operations, it reads with its own combined read operation, then
+            distributes the results by dispatching a ReadCompletedOperation for each original read operation, whose data
+            are the already mapped data objects belonging to it (see RawDataService._dispatchCombinedReadOperationResponse()).
+            Like RawDataService.handleReadUpdateOperation(), we tell them apart from raw data with instanceof DataObject.
+
+            Synchronization already happened, if needed, on the combined read operation's own completion: if that came
+            from an origin data service, it was saved to our destination data service by the branches below, and the
+            destination's response is what produced these objects. So there's nothing left to synchronize, and
+            _saveOriginReadCompletedOperationDataToDestinationDataService() expects raw data anyway: it can't sync
+            data objects, wherever they come from.
+
+            Data was found, and the completion goes on, unstopped, to the service that dispatched it, which feeds the
+            read operation's dataStream. As for uncombined read operations (see the branches below), the original read
+            operation itself is stopped, so it doesn't reach the remaining child services, when the data comes from our
+            destination data service, or from an origin data service whose data our destination data service stores.
+            Otherwise, it carries on as it would have, uncombined.
+
+            Empty ones aren't handled here: they're like any other empty completion, and the "no data found" branch below
+            gives the next child services a shot at the read operation, which is what combining used to prevent by
+            completing the original streams directly.
+        */
+        if(readCompletedOperation.data?.length > 0 && readCompletedOperation.data[0] instanceof DataObject) {
+            let readOperation = readCompletedOperation.referrer;
+
+            this._logTypeEvent(readOperation?.target, "Capture ReadCompletedOperation "+readCompletedOperation.id+": COMBINED READ RESULTS from "+readCompletedOperation.rawDataService.identifier+", referrer "+readOperation?.id+", for "+readOperation?.target.name);
+
+            if(readCompletedOperation.rawDataService === this.destinationDataService || this.destinationDataService.handlesType(readCompletedOperation.target)) {
+                readOperation?.stopImmediatePropagation();
+            }
+            this.readOperationsPendingSynchronization.delete(readOperation);
+            this.unregisterReadOperation(readOperation);
+            return;
+        }
+
+        /*
             Wether it's a readCompletedOperation to a top level readOperation we know about, 
             or if it's one from a subgraph of that being synced, as coming from an originDataService, we try to sync
         */
@@ -1411,7 +1449,18 @@ exports.SynchronizationDataService = class SynchronizationDataService extends Mu
 
 
 
-        } else if(readCompletedOperation.data == null || (Array.isArray(readCompletedOperation.data) && readCompletedOperation.data.length === 0 )) {
+        } else if(
+            /*
+                An empty ReadUpdateOperation is only a partial result: more is coming, so it doesn't mean the read found nothing.
+                And a response flagged isDerivedReadOperationResponse carries the result of one of the referrer's relationship
+                readExpressions, fetched with its own derived read operation: finding none of those doesn't mean the referrer
+                found nothing either. Its target can't be used to tell: a read for a single relationship readExpression is answered
+                with the relationship's destination as target too, and that one does need the empty-handed handling.
+            */
+            readCompletedOperation.type === ReadCompletedOperationType &&
+            !readCompletedOperation.isDerivedReadOperationResponse &&
+            (readCompletedOperation.data == null || (Array.isArray(readCompletedOperation.data) && readCompletedOperation.data.length === 0 ))
+        ) {
             this._logTypeEvent(readCompletedOperation.referrer?.target, "Capture ReadCompletedOperation "+readCompletedOperation.id+": NO DATA FOUND  from "+readCompletedOperation.rawDataService.identifier+", referrer "+readCompletedOperation.referrer?.id+", for "+readCompletedOperation.referrer?.target.name+ (readCompletedOperation.referrer?.data?.readExpressions? (" "+readCompletedOperation.referrer?.data?.readExpressions) : "") + " like "+ readCompletedOperation.referrer?.criteria);
 
             // console.debug("No Data Found. Do we check of the rawDataService is an originDataService?")
@@ -1431,7 +1480,13 @@ exports.SynchronizationDataService = class SynchronizationDataService extends Mu
            if(!this.didAllChildServicesCompletedReadOperationForTarget(readCompletedOperation.referrer, readCompletedOperation.referrer.target)) {
 
                 /* if this readCompletedOperation doesn't come from our destinationDataService: */
-                if(((this.readCompletionOperationReadOperationAndObjectDescriptorTarget(readCompletedOperation.referrer, readCompletedOperation.referrer.target).length === 1) && (readCompletedOperation.rawDataService === this.destinationDataService))) {
+                let readCompletionOperations = this.readCompletionOperationReadOperationAndObjectDescriptorTarget(readCompletedOperation.referrer, readCompletedOperation.referrer.target);
+
+
+
+                //readCompletionOperations is undefined if no completion could be registered for that target (see registerChildDataServiceReadCompletionOperation())
+                if(((readCompletionOperations?.length === 1) && (readCompletedOperation.rawDataService === this.destinationDataService))) {
+                // if(((this.readCompletionOperationReadOperationAndObjectDescriptorTarget(readCompletedOperation.referrer, readCompletedOperation.referrer.target).length === 1) && (readCompletedOperation.rawDataService === this.destinationDataService))) {
                     /* Origin Services need to have a shot, so we stop propagatiom of that readCompletedOperation from our destinationService, in order to have the readOperation continue to our oriin data services: */
                     readCompletedOperation.stopPropagation();
 
@@ -1500,7 +1555,7 @@ exports.SynchronizationDataService = class SynchronizationDataService extends Mu
             }
 
             /* If we have an originDataService that has found data, we need to save it into our destination service */
-            if(readCompletedOperation.rawDataService !== this.destinationDataService && (readCompletedOperation.data.length > 0) && (this.destinationDataService.handlesType(readCompletedOperation.target))) {
+            if(readCompletedOperation.rawDataService !== this.destinationDataService && (readCompletedOperation.data?.length > 0) && (this.destinationDataService.handlesType(readCompletedOperation.target))) {
                 
                 /*
                     _saveOriginReadCompletedOperationDataToDestinationDataService is going to save readCompletedOperation.data in the destination service
@@ -1617,13 +1672,23 @@ exports.SynchronizationDataService = class SynchronizationDataService extends Mu
      */
 
     didAllChildServicesCompletedReadOperationForTarget(aReadOperation, anObjectDescriptor = aReadOperation.target) {
+
         /*
             All RawDataServices have to map aReadOperation's to the same type being fetched: The same as aReadOperation.target for regular fetches,
             The type at the end of an expression for relationships, complex expressions or derived properties
         */
-        return this.handlesType(anObjectDescriptor)
-                ? this.readCompletionOperationReadOperationAndObjectDescriptorTarget(aReadOperation, anObjectDescriptor)?.length === this.childServicesHandlingDataOperationTypeForType(aReadOperation.type, anObjectDescriptor)?.length
-                : true;
+       if (!this.handlesType(anObjectDescriptor)) {
+            return true;
+       }
+       let readCompletionOperations = this.readCompletionOperationReadOperationAndObjectDescriptorTarget(aReadOperation, anObjectDescriptor);
+       if (aReadOperation.managingService && readCompletionOperations?.length) {
+        return readCompletionOperations[0].rawDataService === aReadOperation.managingService;
+       }
+
+       return readCompletionOperations?.length === this.childServicesHandlingDataOperationTypeForType(aReadOperation.type, anObjectDescriptor)?.length;
+        // return this.handlesType(anObjectDescriptor)
+        //         ? this.readCompletionOperationReadOperationAndObjectDescriptorTarget(aReadOperation, anObjectDescriptor)?.length === this.childServicesHandlingDataOperationTypeForType(aReadOperation.type, anObjectDescriptor)?.length
+        //         : true;
     }
 
     get _childDataServiceReadCompletionOperationByReadOperation() {
