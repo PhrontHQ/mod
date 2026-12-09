@@ -659,31 +659,7 @@ const RawDataService = exports.RawDataService = class RawDataService extends Dat
      * Once that operation is done propagating, readOperation's completion promise, if any,
      * is resolved with it.
      *
-     * Why dispatch rather than feeding readOperation.dataStream directly:
      *
-     * The combined read operation is private to this service, but readOperation isn't: it was
-     * dispatched to every RawDataService handling its target, one after the other, and this service
-     * is only one of them. What this service found is its share of the answer, not necessarily the
-     * whole answer. For example, a SynchronizationDataService whose destination data service found
-     * nothing lets its origin data services have a shot at readOperation: it stops the propagation
-     * of the destination's empty ReadCompletedOperation, so it never reaches the destination's
-     * handleReadCompletedOperation(), which would otherwise mark the stream done.
-     *
-     * Completing readOperation.dataStream here would bypass that coordination: the stream would
-     * resolve with this service's results (possibly none) before the next services handling
-     * readOperation even received it, and their results would never reach whoever fetched them.
-     *
-     * Dispatching gives readOperation the same completion an uncombined read operation would get:
-     * - Coordinators see it in their capture listeners and can stop it, as they would have
-     *   if readOperation hadn't been combined.
-     * - If nothing stops it, our own handleReadCompletedOperation() / handleReadFailedOperation()
-     *   finds readOperation.dataStream through the operation's referrer and feeds and completes it,
-     *   or rejects it.
-     *
-     * The completion promise is resolved only once propagation is over (including the promises
-     * listeners return), so that by the time the EventManager hands readOperation to the next
-     * service, coordinators have already decided wether that should happen at all,
-     * e.g. by calling readOperation.stopImmediatePropagation() when data was found.
      *
      * Note: unlike completion operations a RawDataService dispatches from its raw results,
      * data contains already mapped data objects (DataObject instances). Handlers tell them apart
@@ -4780,7 +4756,7 @@ RawDataService.addClassProperties({
                     (see _dispatchCombinedReadOperationResponse()), are added to the stream as is.
                     An empty result is treated as raw data, which adds nothing either way.
                 */
-                isRawData = !(records[0] instanceof DataObject),
+                isRawData = !(records[0] instanceof DataObject), //Cooked data comes from combined reads, see _dispatchCombinedReadOperationResponse()
 
                 streamObjectDescriptor;
             // if(operation.type === DataOperation.Type.ReadCompletedOperation) {

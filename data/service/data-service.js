@@ -117,12 +117,6 @@ const DataService = (exports.DataService = class DataService extends Target {
      * Used to normalize a transaction before saving it so each object appears in exactly one of
      * transaction.createdDataObjects / updatedDataObjects / deletedDataObjects, see _saveChangesForTransaction().
      *
-     * Both maps are Maps of ObjectDescriptor -> Set of data objects, so removal has to be done per descriptor:
-     * passing the Sets themselves to Map.delete(), as was done previously, never removes anything.
-     *
-     * Removing ObjectDescriptors left with no objects keeps transaction.objectDescriptors, and the check for
-     * a transaction with nothing to save, accurate.
-     *
      * @private
      * @method
      * @argument {Map<ObjectDescriptor, Set<DataObject>>} sourceMap - modified in place

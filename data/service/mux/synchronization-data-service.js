@@ -1380,31 +1380,17 @@ exports.SynchronizationDataService = class SynchronizationDataService extends Mu
         }
 
         /*
-            Completion carrying already mapped data objects rather than raw data, such as the completion of one of
+            Completion carrying already mapped data objects rather than raw data. Example: Completion of one of
             the original read operations of a combined read operation.
 
-            When a RawDataService combines read operations, it reads with its own combined read operation, then
-            distributes the results by dispatching a ReadCompletedOperation for each original read operation, whose data
-            are the already mapped data objects belonging to it (see RawDataService._dispatchCombinedReadOperationResponse()).
-            Like RawDataService.handleReadUpdateOperation(), we tell them apart from raw data with instanceof DataObject.
 
-            Synchronization already happened, if needed, on the combined read operation's own completion: if that came
-            from an origin data service, it was saved to our destination data service by the branches below, and the
-            destination's response is what produced these objects. So there's nothing left to synchronize, and
-            _saveOriginReadCompletedOperationDataToDestinationDataService() expects raw data anyway: it can't sync
-            data objects, wherever they come from.
+            Synchronization already happened, if needed, on the combined read operation's own completion: if combined read
+            went through the origin data service, it was saved to the destination data service. 
 
-            Data was found, and the completion goes on, unstopped, to the service that dispatched it, which feeds the
-            read operation's dataStream. As for uncombined read operations (see the branches below), the original read
-            operation itself is stopped, so it doesn't reach the remaining child services, when the data comes from our
-            destination data service, or from an origin data service whose data our destination data service stores.
-            Otherwise, it carries on as it would have, uncombined.
-
-            Empty ones aren't handled here: they're like any other empty completion, and the "no data found" branch below
-            gives the next child services a shot at the read operation, which is what combining used to prevent by
-            completing the original streams directly.
+            Data was found, and the completion goes on to the service that dispatched it, which feeds the
+            read operation's dataStream. 
         */
-        if(readCompletedOperation.data?.length > 0 && readCompletedOperation.data[0] instanceof DataObject) {
+        if(readCompletedOperation.data?.length > 0 && readCompletedOperation.data[0] instanceof DataObject) { //Cooked data comes from combined reads, see RawDataService._dispatchCombinedReadOperationResponse()
             let readOperation = readCompletedOperation.referrer;
 
             this._logTypeEvent(readOperation?.target, "Capture ReadCompletedOperation "+readCompletedOperation.id+": COMBINED READ RESULTS from "+readCompletedOperation.rawDataService.identifier+", referrer "+readOperation?.id+", for "+readOperation?.target.name);
