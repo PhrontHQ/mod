@@ -17,8 +17,8 @@
                 {"@": "profiles"},
                 {"@": "keyPerformanceIndicators"},
                 {"@": "performanceIndicatorMeasurements"},
-                {"@": "ownRelationshipRoles"},
-                {"@": "relationshipRoles"},
+                {"@": "ownPartyAssignableRoles"},
+                {"@": "assignableRoles"},
                 {"@": "roleHolders"},
                 {"@": "heldRoles"},
                 {"@": "roleHoldersByRole"},
@@ -188,7 +188,7 @@
             "valueDescriptor": {
                 "@": "PartyPerformanceIndicatorDescriptor"
             },
-            "inversePropertyName": "party",
+            "inversePropertyName": "subject",
             "description": "The party's board: the performance indicators it treats as key, with their order, visibility, and the party's own performance target, success criteria and warning criteria."
         }
     },
@@ -211,37 +211,37 @@
     "PartyPerformanceIndicatorMeasurementDescriptor": {
         "object": "./party-performance-indicator-measurement.mjson"
     },
-    "RelationshipRoleDescriptor": {
-        "object": "./relationship-role.mjson"
+    "PartyAssignableRoleDescriptor": {
+        "object": "./party-assignable-role.mjson"
     },
-    "RelationshipRoleAssignmentDescriptor": {
-        "object": "./relationship-role-assignment.mjson"
+    "PartyRoleAssignmentDescriptor": {
+        "object": "./party-role-assignment.mjson"
     },
-    "ownRelationshipRoles": {
+    "ownPartyAssignableRoles": {
         "prototype": "core/meta/property-descriptor",
         "values": {
-            "name": "ownRelationshipRoles",
+            "name": "ownPartyAssignableRoles",
             "valueType": "object",
             "cardinality": -1,
             "valueDescriptor": {
-                "@": "RelationshipRoleDescriptor"
+                "@": "PartyAssignableRoleDescriptor"
             },
             "inversePropertyName": "party",
             "description": "Roles defined on this party itself: usually a prototype (\"Pillar\" -> Owner, Delegate), sometimes one instance (a Safety Champion only the Safety Pillar has)."
         }
     },
-    "relationshipRoles": {
+    "assignableRoles": {
         "prototype": "core/meta/property-descriptor",
         "values": {
-            "name": "relationshipRoles",
+            "name": "assignableRoles",
             "valueType": "object",
             "cardinality": -1,
             "valueDescriptor": {
-                "@": "RelationshipRoleDescriptor"
+                "@": "PartyAssignableRoleDescriptor"
             },
             "isSerializable": false,
             "readOnly": true,
-            "description": "Derived: ownRelationshipRoles merged along the type chain, keyed by role. A role defined closer to the instance wins."
+            "description": "Derived: ownPartyAssignableRoles merged along the type chain, keyed by role. A role defined closer to the instance wins."
         }
     },
     "roleHolders": {
@@ -251,7 +251,7 @@
             "valueType": "object",
             "cardinality": -1,
             "valueDescriptor": {
-                "@": "RelationshipRoleAssignmentDescriptor"
+                "@": "PartyRoleAssignmentDescriptor"
             },
             "inversePropertyName": "party",
             "description": "Assignments whose party is this one: who holds roles with me, full history."
@@ -264,7 +264,7 @@
             "valueType": "object",
             "cardinality": -1,
             "valueDescriptor": {
-                "@": "RelationshipRoleAssignmentDescriptor"
+                "@": "PartyRoleAssignmentDescriptor"
             },
             "inversePropertyName": "assignee",
             "description": "Assignments where this party is the assignee: the roles I hold, anywhere (organizations, relationships, later jobs)."
@@ -278,7 +278,7 @@
             "collectionValueType": "map",
             "isSerializable": false,
             "readOnly": true,
-            "description": "Derived Map<Role, RelationshipRoleAssignment[]>: current role holders, sorted by ranking. Keys are Role objects, not RelationshipRoles."
+            "description": "Derived Map<Role, PartyRoleAssignment[]>: current role holders, sorted by ranking. Keys are Role objects, not PartyAssignableRoles."
         }
     },
     "assigneesByRole": {

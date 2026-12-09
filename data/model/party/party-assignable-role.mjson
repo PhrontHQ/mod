@@ -1,0 +1,99 @@
+{
+    "root": {
+        "prototype": "core/meta/module-object-descriptor",
+        "values": {
+            "name": "PartyAssignableRole",
+            "description": "A role that parties can hold with a party, defined on a prototype (for all its instances) or on one instance. How many may hold it, ranking, allowed classes and rules come from AssignableRole.",
+            "propertyDescriptors": [
+                {
+                    "@": "party"
+                },
+                {
+                    "@": "type"
+                },
+                {
+                    "@": "typeInstances"
+                },
+                {
+                    "@": "assignments"
+                }
+            ],
+            "objectDescriptorModule": {
+                "%": "./party-assignable-role.mjson"
+            },
+            "exportName": "PartyAssignableRole",
+            "module": {
+                "%": "./party-assignable-role"
+            },
+            "object": {
+                "@": "PartyAssignableRolePrototype"
+            },
+            "parent": {
+                "@": "AssignableRoleDescriptor"
+            }
+        }
+    },
+    "PartyAssignableRolePrototype": {
+        "object": "./party-assignable-role"
+    },
+    "AssignableRoleDescriptor": {
+        "object": "../assignable-role.mjson"
+    },
+    "PartyDescriptor": {
+        "object": "./party.mjson"
+    },
+    "PartyRoleAssignmentDescriptor": {
+        "object": "./party-role-assignment.mjson"
+    },
+    "party": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "party",
+            "valueType": "object",
+            "cardinality": 1,
+            "mandatory": true,
+            "valueDescriptor": {
+                "@": "PartyDescriptor"
+            },
+            "inversePropertyName": "ownPartyAssignableRoles",
+            "description": "The party the role is defined on: a prototype (Pillar, B2C customer–supplier relationship) or one instance."
+        }
+    },
+    "type": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "type",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "root"
+            },
+            "inversePropertyName": "typeInstances",
+            "description": "A role defined on an instance can inherit from a prototype's role. Reading participantCardinalityRange, isRanked, assignmentDescriptor, assigneeDescriptors or rules returns this role's own value, else this type's."
+        }
+    },
+    "typeInstances": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "typeInstances",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "root"
+            },
+            "inversePropertyName": "type"
+        }
+    },
+    "assignments": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "assignments",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "PartyRoleAssignmentDescriptor"
+            },
+            "inversePropertyName": "partyAssignableRole"
+        }
+    }
+}

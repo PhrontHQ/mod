@@ -1,0 +1,71 @@
+{
+    "root": {
+        "prototype": "core/meta/module-object-descriptor",
+        "values": {
+            "name": "RoleAssignment",
+            "description": "Abstract: a party (the assignee) holding an assignable role on an object, for a period. Ended, not deleted: existenceTimeRange (inherited from DataObject) keeps the history. Subclasses say what the role is held with and type the role: PartyRoleAssignment (with a Party), IssueRoleAssignment (on an Issue, in business.mod).",
+            "propertyDescriptors": [
+                {
+                    "@": "assignee"
+                },
+                {
+                    "@": "ranking"
+                },
+                {
+                    "@": "isSingleHolder"
+                }
+            ],
+            "objectDescriptorModule": {
+                "%": "./role-assignment.mjson"
+            },
+            "exportName": "RoleAssignment",
+            "module": {
+                "%": "./role-assignment"
+            },
+            "object": {
+                "@": "RoleAssignmentPrototype"
+            },
+            "parent": {
+                "@": "DataObjectDescriptor"
+            }
+        }
+    },
+    "RoleAssignmentPrototype": {
+        "object": "./role-assignment"
+    },
+    "DataObjectDescriptor": {
+        "object": "./data-object.mjson"
+    },
+    "PartyDescriptor": {
+        "object": "./party/party.mjson"
+    },
+    "assignee": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "assignee",
+            "valueType": "object",
+            "cardinality": 1,
+            "mandatory": true,
+            "valueDescriptor": {
+                "@": "PartyDescriptor"
+            },
+            "description": "Who holds the role: a person, an organization, or a relationship (e.g. a family group). Subclasses can redeclare it with an inverse on Party."
+        }
+    },
+    "ranking": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "ranking",
+            "valueType": "number",
+            "description": "Precedence among the assignees of the same role on the same object: 1 is asked first. Required when the role isRanked."
+        }
+    },
+    "isSingleHolder": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "isSingleHolder",
+            "valueType": "boolean",
+            "description": "Stored copy of the role's isSingleHolder, set when written, so a 'single_holder' exclusion constraint can apply in PostgreSQL."
+        }
+    }
+}

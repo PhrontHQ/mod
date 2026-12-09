@@ -1,0 +1,233 @@
+{
+    "root": {
+        "prototype": "core/meta/module-object-descriptor",
+        "values": {
+            "name": "PartyRoleAssignment",
+            "description": "A party (the assignee) holding a role with a party, for a period: e.g. Pat is Delegate of the Safety Pillar; Emma is Customer in R1. A plain DataObject, not a Party. Ended, not deleted: existenceTimeRange (inherited from DataObject) keeps the history. assignee, ranking and isSingleHolder come from RoleAssignment.",
+            "propertyDescriptors": [
+                {
+                    "@": "party"
+                },
+                {
+                    "@": "partyAssignableRole"
+                },
+                {
+                    "@": "assignee"
+                },
+                {
+                    "@": "role"
+                }
+            ],
+            "validationRules": [
+                {
+                    "@": "partyMatchesRoleRule"
+                },
+                {
+                    "@": "assigneeClassAllowedRule"
+                },
+                {
+                    "@": "assignmentClassAllowedRule"
+                },
+                {
+                    "@": "rankingRequiredRule"
+                },
+                {
+                    "@": "prototypeHasNoAssignmentsRule"
+                }
+            ],
+            "objectDescriptorModule": {
+                "%": "./party-role-assignment.mjson"
+            },
+            "exportName": "PartyRoleAssignment",
+            "module": {
+                "%": "./party-role-assignment"
+            },
+            "object": {
+                "@": "PartyRoleAssignmentPrototype"
+            },
+            "parent": {
+                "@": "RoleAssignmentDescriptor"
+            }
+        }
+    },
+    "PartyRoleAssignmentPrototype": {
+        "object": "./party-role-assignment"
+    },
+    "RoleAssignmentDescriptor": {
+        "object": "../role-assignment.mjson"
+    },
+    "PartyDescriptor": {
+        "object": "./party.mjson"
+    },
+    "RoleDescriptor": {
+        "object": "./role.mjson"
+    },
+    "PartyAssignableRoleDescriptor": {
+        "object": "./party-assignable-role.mjson"
+    },
+    "party": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "party",
+            "valueType": "object",
+            "cardinality": 1,
+            "mandatory": true,
+            "valueDescriptor": {
+                "@": "PartyDescriptor"
+            },
+            "inversePropertyName": "roleHolders",
+            "description": "The instance the role is held with (the Safety Pillar, R1). Must be the role's party, or have it in its type chain (V1)."
+        }
+    },
+    "partyAssignableRole": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "partyAssignableRole",
+            "valueType": "object",
+            "cardinality": 1,
+            "mandatory": true,
+            "valueDescriptor": {
+                "@": "PartyAssignableRoleDescriptor"
+            },
+            "inversePropertyName": "assignments",
+            "description": "The role held. Mandatory, so a role no type defines can't be assigned (V2, closed by construction)."
+        }
+    },
+    "assignee": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "assignee",
+            "valueType": "object",
+            "cardinality": 1,
+            "mandatory": true,
+            "valueDescriptor": {
+                "@": "PartyDescriptor"
+            },
+            "inversePropertyName": "heldRoles",
+            "description": "Who holds the role: a person, an organization, or a relationship (e.g. a family group). Redeclares RoleAssignment's assignee with its inverse, Party.heldRoles."
+        }
+    },
+    "role": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "role",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "RoleDescriptor"
+            },
+            "definition": "partyAssignableRole.role",
+            "description": "Derived, for readability and queries."
+        }
+    },
+    "partyMatchesRoleRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "partyMatchesRole",
+            "message": "This role isn't defined for this party or its type.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {
+                "=": "Severity.Error"
+            },
+            "criteria": {
+                "@": "partyMatchesRoleCriteria"
+            }
+        }
+    },
+    "partyMatchesRoleCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!party || !partyAssignableRole || isPartyInRoleTypeChain"
+        }
+    },
+    "assigneeClassAllowedRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "assigneeClassAllowed",
+            "message": "This kind of party can't hold this role.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {
+                "=": "Severity.Error"
+            },
+            "criteria": {
+                "@": "assigneeClassAllowedCriteria"
+            }
+        }
+    },
+    "assigneeClassAllowedCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!assignee || !partyAssignableRole || isAssigneeClassAllowed"
+        }
+    },
+    "assignmentClassAllowedRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "assignmentClassAllowed",
+            "message": "This role requires a different kind of assignment.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {
+                "=": "Severity.Error"
+            },
+            "criteria": {
+                "@": "assignmentClassAllowedCriteria"
+            }
+        }
+    },
+    "assignmentClassAllowedCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!partyAssignableRole || isAssignmentClassAllowed"
+        }
+    },
+    "rankingRequiredRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "rankingRequired",
+            "message": "This role is ranked: a ranking is required.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {
+                "=": "Severity.Error"
+            },
+            "criteria": {
+                "@": "rankingRequiredCriteria"
+            }
+        }
+    },
+    "rankingRequiredCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!partyAssignableRole || !partyAssignableRole.isRanked || ranking.defined()"
+        }
+    },
+    "prototypeHasNoAssignmentsRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "prototypeHasNoAssignments",
+            "message": "A prototype can't have role holders: assign the role on an instance.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {
+                "=": "Severity.Error"
+            },
+            "criteria": {
+                "@": "prototypeHasNoAssignmentsCriteria"
+            }
+        }
+    },
+    "prototypeHasNoAssignmentsCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!party || !party.isType"
+        }
+    }
+}

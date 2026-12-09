@@ -1,0 +1,130 @@
+{
+    "root": {
+        "prototype": "core/meta/module-object-descriptor",
+        "values": {
+            "name": "AssignableRole",
+            "description": "Abstract: a role that can be assigned on an object, defined on a prototype (for all its instances) or on one instance. Holds how many may hold it at once, whether they are ranked, which classes may hold it, which assignment class records it, and the rules governing it. Subclasses say what it's defined on and type their assignments: PartyAssignableRole (on a Party), IssueAssignableRole (on an Issue, in business.mod).",
+            "propertyDescriptors": [
+                {
+                    "@": "role"
+                },
+                {
+                    "@": "participantCardinalityRange"
+                },
+                {
+                    "@": "isRanked"
+                },
+                {
+                    "@": "assignmentDescriptor"
+                },
+                {
+                    "@": "assigneeDescriptors"
+                },
+                {
+                    "@": "rules"
+                }
+            ],
+            "objectDescriptorModule": {
+                "%": "./assignable-role.mjson"
+            },
+            "exportName": "AssignableRole",
+            "module": {
+                "%": "./assignable-role"
+            },
+            "object": {
+                "@": "AssignableRolePrototype"
+            },
+            "parent": {
+                "@": "DataObjectDescriptor"
+            }
+        }
+    },
+    "AssignableRolePrototype": {
+        "object": "./assignable-role"
+    },
+    "DataObjectDescriptor": {
+        "object": "./data-object.mjson"
+    },
+    "RoleDescriptor": {
+        "object": "./party/role.mjson"
+    },
+    "RangeDescriptor": {
+        "object": "core/range.mjson"
+    },
+    "ObjectDescriptorDescriptor": {
+        "object": "core/meta/module-object-descriptor.mjson"
+    },
+    "CriteriaDescriptor": {
+        "object": "core/criteria.mjson"
+    },
+    "role": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "role",
+            "valueType": "object",
+            "cardinality": 1,
+            "mandatory": true,
+            "valueDescriptor": {
+                "@": "RoleDescriptor"
+            },
+            "description": "What the role is (Customer, Owner, Delegate, Assignee, Reviewer, Tester, Responsible party). Seeded, referenced by its stable identifier."
+        }
+    },
+    "participantCardinalityRange": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "participantCardinalityRange",
+            "valueType": "number",
+            "collectionValueType": "range",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "RangeDescriptor"
+            },
+            "description": "Min/max number of assignments overlapping at any instant, like cardinalityRange on property descriptors. Unset = the type's; 0 to unbounded if no role in the chain sets it. Read it through minimumParticipants and maximumParticipants: PostgreSQL stores [0,1] as [0,2)."
+        }
+    },
+    "isRanked": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "isRanked",
+            "valueType": "boolean",
+            "description": "Assignments must carry a ranking, unique among overlapping assignments."
+        }
+    },
+    "assignmentDescriptor": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "assignmentDescriptor",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "ObjectDescriptorDescriptor"
+            },
+            "description": "The RoleAssignment subclass assignments must be, subclasses included. Unset = the subclass's own assignment class."
+        }
+    },
+    "assigneeDescriptors": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "assigneeDescriptors",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "ObjectDescriptorDescriptor"
+            },
+            "description": "Classes allowed as assignees (e.g. Person), subclasses included. Unset = any Party."
+        }
+    },
+    "rules": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "rules",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "CriteriaDescriptor"
+            },
+            "description": "Rules governing the role, e.g. what its holders may do (access control). Their exact class is open question R1; Criteria for now."
+        }
+    }
+}
