@@ -110,6 +110,39 @@ const DataService = (exports.DataService = class DataService extends Target {
         //this.addOwnPropertyChangeListener("mainService", this);
     }
 
+    /**
+     * Removes from sourceMap the objects found in objectsToRemoveMap, for each ObjectDescriptor,
+     * then removes from sourceMap the ObjectDescriptors left with no objects.
+     *
+     * Used to normalize a transaction before saving it so each object appears in exactly one of
+     * transaction.createdDataObjects / updatedDataObjects / deletedDataObjects, see _saveChangesForTransaction().
+     *
+     * Both maps are Maps of ObjectDescriptor -> Set of data objects, so removal has to be done per descriptor:
+     * passing the Sets themselves to Map.delete(), as was done previously, never removes anything.
+     *
+     * Removing ObjectDescriptors left with no objects keeps transaction.objectDescriptors, and the check for
+     * a transaction with nothing to save, accurate.
+     *
+     * @private
+     * @method
+     * @argument {Map<ObjectDescriptor, Set<DataObject>>} sourceMap - modified in place
+     * @argument {Map<ObjectDescriptor, Set<DataObject>>} objectsToRemoveMap - left untouched
+     */
+    _removeObjectsFromTransactionMap(sourceMap, objectsToRemoveMap) {
+        for (const [iObjectDescriptor, iObjectsToRemove] of objectsToRemoveMap) {
+            const iSourceObjects = sourceMap.get(iObjectDescriptor);
+            if (!iSourceObjects) {
+                continue;
+            }
+            for (const iObjectToRemove of iObjectsToRemove) {
+                iSourceObjects.delete(iObjectToRemove);
+            }
+            if (iSourceObjects.size === 0) {
+                sourceMap.delete(iObjectDescriptor);
+            }
+        }
+    }
+
     static {
         Montage.defineProperties(this.prototype, {
             // apiVersion: {
@@ -3513,6 +3546,19 @@ DataService.addClassProperties(
                 }
 
                 /*
+                    A data object is either created or changed within a save cycle, never both.
+                    registerChangedDataObject() already refuses created objects, but an object
+                    registered as changed first and as created afterwards (e.g. an existing
+                    instance returned by getDataObject() during synchronization) would otherwise
+                    stay in both maps. That leads to a create and an update for the same object in
+                    one transaction, and the transaction waiting on itself in its dependency check.
+                    Its full state is saved by the create, so dropping the "changed" entry loses nothing.
+                */
+                if (this.isObjectChanged(dataObject)) {
+                    this.unregisterChangedDataObject(dataObject);
+                }
+
+                /*
                 This makes sure that properties' data triggers' valueStatus are set to null
                 ensuring there's no reference to it in a storage
             */
@@ -5876,13 +5922,21 @@ DataService.addClassProperties(
                             changedDataObjects = transaction.updatedDataObjects, //Map
                             deletedDataObjects = transaction.deletedDataObjects; //Map
 
-                        // We first remove from create and update objects that are also deleted:
-                        deletedDataObjectsIterator = deletedDataObjects.values();
+                        /*
+                            Normalize the transaction so each object appears in exactly one of
+                            created / updated / deleted (see _removeObjectsFromTransactionMap()):
 
-                        while ((iObject = deletedDataObjectsIterator.next().value)) {
-                            createdDataObjects.delete(iObject);
-                            changedDataObjects.delete(iObject);
-                        }
+                            1. Objects that are deleted are neither created nor updated.
+                            2. Objects that are created are not also updated: the create saves their
+                               full state. Leaving them in both causes a duplicate update operation
+                               targeting a row that doesn't exist yet, and the dependency check below
+                               finding this very transaction as the creator of its own updated objects.
+
+                            We're in the Promise executor, where `this` isn't the service, hence self.
+                        */
+                        self._removeObjectsFromTransactionMap(createdDataObjects, deletedDataObjects);
+                        self._removeObjectsFromTransactionMap(changedDataObjects, deletedDataObjects);
+                        self._removeObjectsFromTransactionMap(changedDataObjects, createdDataObjects);
 
                         // If nothing to do, we bail out
                         if (
@@ -5995,6 +6049,18 @@ DataService.addClassProperties(
 
                                         for (let i = 0, countI = pendingTransactions.length; i < countI; i++) {
                                             let iPendingTransaction = pendingTransactions[i];
+
+                                            /*
+                                                Skip the transaction being evaluated: it was added to
+                                                _pendingTransactions by addPendingTransaction() at the start of
+                                                _saveChangesForTransaction(). If one of its updated objects is
+                                                also one of its own created objects, we would otherwise wait on
+                                                registeredPromiseForPendingTransaction(transaction), i.e. our own
+                                                unresolved promise, deadlocking this and every later save.
+                                            */
+                                            if (iPendingTransaction === transaction) {
+                                                continue;
+                                            }
 
                                             if (iPendingTransaction.createdDataObjects.has(iObjectDescriptor)) {
                                                 let createdDataObjects = iPendingTransaction.createdDataObjects.get(iObjectDescriptor);
