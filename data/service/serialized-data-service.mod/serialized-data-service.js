@@ -4,10 +4,18 @@ const RawDataService = require("../raw-data-service").RawDataService,
     DataOperation = require("../data-operation").DataOperation,
     DataQuery = require("../../model/data-query").DataQuery,
     Criteria = require("core/criteria").Criteria,
-    KebabCaseConverter = require("core/converter/kebab-case-converter").KebabCaseConverter;
+    KebabCaseConverter = require("core/converter/kebab-case-converter").KebabCaseConverter,
+    parse = require("core/frb/parse");
 
 
     const assign = require("../../../core/frb/assign");
+
+/*
+    Property names that criteria use to designate an object's primary key, which serialized
+    instances carry as dataIdentifier.primaryKey, or as identifier when they have no dataIdentifier
+*/
+const PRIMARY_KEY_PROPERTY_NAMES = new Set(["id", "identifier"]);
+const primaryKeySyntax = parse("dataIdentifier.primaryKey ?? identifier");
 
 /**
  * @class SerializedDataService
@@ -766,21 +774,96 @@ exports.SerializedDataService = class SerializedDataService extends RawDataServi
             return Promise.resolve(object)
         }
     }
-    shouldOverrideCriteria(criteria) {
-        return criteria && criteria.expression && 
-        ((criteria.expression.equals("id == $") || criteria.expression.equals("id == id$") || criteria.expression.equals("id == $id")) || 
-        (criteria.expression.equals("identifier == $") || criteria.expression.equals("identifier == identifier$") || criteria.expression.equals("identifier == $identifier")));
+    /*
+        Matches a read of `id` / `identifier` on the evaluated object (not $id, not foo.id)
+    */
+    _isPrimaryKeyPropertySyntax(syntax) {
+        return syntax.type === "property" &&
+            syntax.args &&
+            syntax.args[0] && syntax.args[0].type === "value" &&
+            syntax.args[1] && syntax.args[1].type === "literal" &&
+            PRIMARY_KEY_PROPERTY_NAMES.has(syntax.args[1].value);
     }
-    _mapCriteria(criteria) {
-        let parameters = criteria.parameters;
-        if (parameters.id) {
-            parameters = parameters.id;
-        } else if (parameters.identifier) {
-            parameters = parameters.identifier;
+
+    /*
+        Returns syntax with every id / identifier replaced by `dataIdentifier.primaryKey ?? identifier`,
+        or syntax itself if there's nothing to replace. Working on the syntax rather than on the expression
+        string makes this independent of how criteria were combined and their parameters aliased,
+        e.g. RawDataService's combined "id == $p1 || id == $p2".
+    */
+    _syntaxByMappingPrimaryKeyProperties(syntax) {
+        if (!syntax || typeof syntax !== "object") {
+            return syntax;
         }
-       return Criteria.withExpression("dataIdentifier.primaryKey == $ || identifier == $", parameters);
+        if (this._isPrimaryKeyPropertySyntax(syntax)) {
+            return structuredClone(primaryKeySyntax);
+        }
+        if (!syntax.args) {
+            return syntax;
+        }
+
+        let mappedSyntax = null;
+        for (let i = 0, n = syntax.args.length; i < n; i++) {
+            let iMappedArg = this._syntaxByMappingPrimaryKeyProperties(syntax.args[i]);
+            if (iMappedArg !== syntax.args[i]) {
+                mappedSyntax = mappedSyntax || Object.assign({}, syntax, {args: syntax.args.slice()});
+                mappedSyntax.args[i] = iMappedArg;
+            }
+        }
+        return mappedSyntax || syntax;
     }
+
+    shouldOverrideCriteria(criteria) {
+        return !!(criteria && criteria.syntax &&
+            this._syntaxByMappingPrimaryKeyProperties(criteria.syntax) !== criteria.syntax);
+    }
+
+    get _mappedCriteriaByCriteria() {
+        return this.__mappedCriteriaByCriteria || (this.__mappedCriteriaByCriteria = new WeakMap());
+    }
+
+    _mapCriteria(criteria) {
+        let mappedCriteria = this._mappedCriteriaByCriteria.get(criteria);
+        if (mappedCriteria) {
+            //The mapping depends only on the syntax, parameters can be swapped on the original
+            if (mappedCriteria !== criteria && mappedCriteria.parameters !== criteria.parameters) {
+                mappedCriteria.parameters = criteria.parameters;
+            }
+            return mappedCriteria;
+        }
+
+        let mappedSyntax = this._syntaxByMappingPrimaryKeyProperties(criteria.syntax);
+        if (mappedSyntax === criteria.syntax) {
+            mappedCriteria = criteria;
+        } else {
+            mappedCriteria = Criteria.withSyntax(mappedSyntax, criteria.parameters);
+            mappedCriteria.name = criteria.name;
+            if (criteria._scope && criteria._scope.components) {
+                mappedCriteria._setScopeComponents(criteria._scope.components);
+            }
+        }
+        this._mappedCriteriaByCriteria.set(criteria, mappedCriteria);
+        return mappedCriteria;
+    }
+    /*
+        Snapshots don't carry the primary key, which serialized instances only have as
+        dataIdentifier.primaryKey / identifier. So criteria on id / identifier are mapped,
+        like in _handleReadOperation(). As the mapped criteria read dataIdentifier,
+        RawDataService evaluates them on the data object.
+    */
+    _combinedReadValueSatisfiesCriteria(value, snapshot, criteria) {
+        return super._combinedReadValueSatisfiesCriteria(value, snapshot, this._mapCriteria(criteria));
+    }
+
     handleReadOperation(readOperation) {
+            /*
+                RawDataService.handleReadOperation() combines read operations issued within its debounce delay
+                for the same type, then hands them over, via the delegate's
+                rawDataServiceWillHandleReadOperation(), to our _handleReadOperation()
+            */
+        return RawDataService.prototype.handleReadOperation.call(this, readOperation);
+    }
+    _handleReadOperation(readOperation) {
         // TODO: Temporary workaround — until RawDataService can lazily subscribe to incoming
         // data operations, verify here whether this service should handle the operation.
 
