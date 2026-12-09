@@ -1033,8 +1033,8 @@ const RawDataService = exports.RawDataService = class RawDataService extends Dat
      * Fails each read operation of readOperationParts with error by dispatching a ReadFailedOperation
      * answering it, and resolves their completion promise, if any, with it once propagated.
      *
-     * Like successful results (see _dispatchCombinedReadOperationResponse()), the failure is this
-     * service's only: other services handling the same read operations may still succeed, and a
+     * Like successful results (see _dispatchCombinedReadOperationResponse()), the failure only 
+     * applies to this service: other services handling the same read operations may still succeed, and a
      * coordinator like SynchronizationDataService stops the ReadFailedOperation's propagation while
      * that's the case. Rejecting the streams directly would bypass it. If nothing stops it,
      * our handleReadFailedOperation() rejects the stream.
