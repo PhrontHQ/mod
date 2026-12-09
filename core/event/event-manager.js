@@ -3391,7 +3391,13 @@ var EventManager = exports.EventManager = Montage.specialize(/** @lends EventMan
     handleEvent: {
         enumerable: false,
         value: function (event) {
-            if (typeof window === "undefined") {
+            /*
+                Only events with dispatchesAfterPendingPropagation set to true wait for the pending
+                propagation of an unrelated event of the same type, others are handled right away
+                and never hold up other events.
+            */
+            if (typeof window === "undefined" || !event.dispatchesAfterPendingPropagation) {
+            // if (typeof window === "undefined") {
                 this._handleEvent(event);
                 return;
             }
@@ -3735,10 +3741,13 @@ var EventManager = exports.EventManager = Montage.specialize(/** @lends EventMan
                 //     console.log("EventManager _finalizeHandleEvent", mutableEvent.type, mutableEvent.target.name, mutableEvent.id, mutableEvent.referrerId, mutableEvent);
                 // }
 
-                //Handle next event
+                //Handle next event, only if event can hold up queued events
                 let type = mutableEvent.type,
                     next;
-                if (this._eventQueueByType.has(type) && this._eventQueueByType.get(type).length) {
+                // if (!event.dispatchesAfterPendingPropagation) {
+                //     //Nothing to do: event was neither active, nor holding up queued events
+                // } else 
+                    if (this._eventQueueByType.has(type) && this._eventQueueByType.get(type).length) {
                     next = this._eventQueueByType.get(type).pop();
                     this._activeEventsByType.get(type).delete(event);
                     this._activeEventsByType.get(type).add(next);

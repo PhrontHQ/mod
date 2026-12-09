@@ -425,6 +425,24 @@ var wrapPropertyGetter = function (key, storageKey) {
             get: function () {
                 return (this._tracksDispatchChain !== void 0) ? this._tracksDispatchChain : (this._event && this._event.tracksDispatchChain);
             }
+        },
+
+
+        /**
+         * Indicates whether the EventManager waits for the pending propagation of an unrelated
+         * event of the same type to complete before dispatching this event. When true and such
+         * a propagation is pending, this event waits in the EventManager's queue.
+         *
+         * Events whose referrer (or one of whose referrers) is still propagating are dispatched
+         * right away regardless, as they're needed to complete that propagation.
+         *
+         * Only applies in a browser environment.
+         *
+         * @type {Boolean}
+         * @default false
+         */
+        dispatchesAfterPendingPropagation: {
+            value: false
         }
 
     }, {
