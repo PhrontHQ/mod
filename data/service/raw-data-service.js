@@ -154,11 +154,22 @@ const RawDataService = exports.RawDataService = class RawDataService extends Dat
             If promisesReadCompletionOperation is true, the promise returned resolves to a
             ReadCompletedOperation / ReadFailedOperation specific to readOperation.
         */
+
+        // if(readOperation.target.name === "OAuthAccessToken") {
+        //     return;
+        // }
         if (this._canCombineReadOperation(readOperation)) {
             return this._queueReadOperationToCombine(readOperation);
         }
 
         return this._handleReadOperationWithDelegate(readOperation);
+
+        // let readOperationCompletionPromise;
+
+
+        // if(readOperation.target.name === "OAuthAccessToken") {
+        //     return;
+        // }
     }
 
     /**
@@ -311,8 +322,11 @@ const RawDataService = exports.RawDataService = class RawDataService extends Dat
             readOperationParts = {
                 criteriaByKey: new Map(),
                 criteria: [],
+                snapshots: undefined,
+                originDataSnapshots: undefined,
                 readOperations: [],
                 readExpressions: undefined,
+                readExpressionsByPrimaryKey: undefined,
                 referrerOperations: [],
                 completionPromiseResolveByReadOperation: new Map(),
                 isSettled: false
@@ -321,6 +335,7 @@ const RawDataService = exports.RawDataService = class RawDataService extends Dat
         }
 
         readOperationParts.readOperations.push(readOperation);
+
 
         if (readOperation.hints && readOperation.hints.referrerOperation) {
             readOperationParts.referrerOperations.push(readOperation.hints.referrerOperation);
@@ -338,6 +353,32 @@ const RawDataService = exports.RawDataService = class RawDataService extends Dat
             readOperationParts.criteriaByKey.set(key, readOperation.criteria);
         }
 
+        if (readOperation.criteria && readOperation.criteria.name === "rawDataPrimaryKeyCriteria") {
+            key = readOperation.criteria.parameters.id;
+            if (readOperation.hints && readOperation.hints.snapshot) {
+                if (!readOperationParts.snapshots) {
+                    readOperationParts.snapshots = {};
+                }
+                if (!readOperationParts.snapshots[key]) {
+                    readOperationParts.snapshots[key] = {};
+                }
+                Object.assign(readOperationParts.snapshots[key], readOperation.hints.snapshot);
+            }
+
+            if (readOperation.hints && readOperation.hints.originDataSnapshot) {
+                // (readOperationParts.originDataSnapshots || (readOperationParts.originDataSnapshots = {}))[key] = readOperation.hints.originDataSnapshot;
+                if (!readOperationParts.originDataSnapshots) {
+                    readOperationParts.originDataSnapshots = {};
+                }
+                if (!readOperationParts.originDataSnapshots[key]) {
+                    readOperationParts.originDataSnapshots[key] = {};
+                }
+                Object.assign(readOperationParts.originDataSnapshots[key], readOperation.hints.originDataSnapshot);
+            }
+        }
+
+
+
         let readExpressions = readOperation.data && readOperation.data.readExpressions;
         if (readExpressions && readExpressions.length) {
             if (!readOperationParts.readExpressions) {
@@ -346,21 +387,80 @@ const RawDataService = exports.RawDataService = class RawDataService extends Dat
             for (let i = 0, n = readExpressions.length; i < n; i++) {
                 readOperationParts.readExpressions.add(readExpressions[i]);
             }
+
+            /*
+                The combined read operation merges all readExpressions, so we keep track of
+                which ones were requested for which object, by primary key
+            */
+            let primaryKey = this._primaryKeyForReadOperationCriteria(readOperation);
+            if (primaryKey !== undefined) {
+                let readExpressionsByPrimaryKey = readOperationParts.readExpressionsByPrimaryKey || (readOperationParts.readExpressionsByPrimaryKey = {}),
+                    primaryKeyReadExpressions = readExpressionsByPrimaryKey[primaryKey] || (readExpressionsByPrimaryKey[primaryKey] = []);
+
+                for (let i = 0, n = readExpressions.length; i < n; i++) {
+                    if (primaryKeyReadExpressions.indexOf(readExpressions[i]) === -1) {
+                        primaryKeyReadExpressions.push(readExpressions[i]);
+                    }
+                }
+            }
         }
 
         //Debounce: each new read operation to combine restarts the timer
         if (this._combineReadOperationsTimeout) {
             clearTimeout(this._combineReadOperationsTimeout);
         }
-        this._combineReadOperationsTimeout = setTimeout(() => {
+        // this._combineReadOperationsTimeout = setTimeout(() => {
+        queueMicrotask(() => {
             this._combinePendingReadOperations();
-        }, this.combineReadOperationsDebounceDelay);
+        });
+            
+        // }, this.combineReadOperationsDebounceDelay);
 
         if (this.promisesReadCompletionOperation) {
             let completionPromiseResolvers = Promise.withResolvers();
             readOperationParts.completionPromiseResolveByReadOperation.set(readOperation, completionPromiseResolvers.resolve);
             return completionPromiseResolvers.promise;
         }
+    }
+
+    /**
+     * Returns the primary key of the object readOperation is reading, if its criteria
+     * is a rawDataPrimaryKeyCriteria, in the same form as DataIdentifier's primaryKey.
+     *
+     * @private
+     * @method
+     * @argument {DataOperation} readOperation
+     * @returns {undefined|String|Number}
+     */
+    _primaryKeyForReadOperationCriteria(readOperation) {
+        let criteria = readOperation.criteria,
+            parameters = criteria && criteria.parameters,
+            primaryKey;
+
+        if (!criteria || criteria.name !== "rawDataPrimaryKeyCriteria" || parameters === undefined || parameters === null) {
+            return undefined;
+        }
+
+        //Criteria with a single parameter: "id == $"
+        if (typeof parameters !== "object") {
+            return parameters;
+        }
+
+        /*
+            rawDataPrimaryKeyCriteria's parameters have the rawDataPrimaryKeys as keys:
+            "id == $id" or "key1 == $.key1 && key2 == $.key2", so they can be evaluated like rawData
+        */
+        try {
+            primaryKey = this.primaryKeyForTypeRawData(readOperation.target, parameters);
+        } catch (error) {
+            primaryKey = undefined;
+        }
+
+        if (primaryKey === undefined || primaryKey === null) {
+            primaryKey = parameters.id;
+        }
+
+        return (primaryKey === null) ? undefined : primaryKey;
     }
 
     /**
@@ -406,6 +506,7 @@ const RawDataService = exports.RawDataService = class RawDataService extends Dat
             return;
         }
 
+
         if (readOperationParts.criteria.length > 1) {
             combinedCriteria = Criteria.or(readOperationParts.criteria);
             combinedCriteria.name = "RawDataServiceCombinedCriteria";
@@ -436,6 +537,23 @@ const RawDataService = exports.RawDataService = class RawDataService extends Dat
             combinedReadOperation.referrers = readOperationParts.referrerOperations;
         }
 
+        if (readOperationParts.snapshots) {
+            combinedReadOperation.hints.snapshots = readOperationParts.snapshots;
+        }
+
+        if (readOperationParts.originDataSnapshots) {
+            combinedReadOperation.hints.originDataSnapshots = readOperationParts.originDataSnapshots;
+        }
+
+        /*
+            Object primaryKey -> readExpressions requested for that object, as
+            data.readExpressions has the union of all original read operations' readExpressions.
+            e.g. {"12345": ["foo", "bar"], "23456": ["baz", "bat"]}
+        */
+        if (readOperationParts.readExpressionsByPrimaryKey) {
+            combinedReadOperation.hints.readExpressionsByPrimaryKey = readOperationParts.readExpressionsByPrimaryKey;
+        }
+
         /*
             Response operations to combinedReadOperation find their stream via referrer.dataStream
             (see contextForPendingDataOperation()), so results are mapped into combinedStream
@@ -443,6 +561,7 @@ const RawDataService = exports.RawDataService = class RawDataService extends Dat
         combinedStream = new DataStream();
         combinedStream.query = combinedQuery;
         combinedReadOperation.dataStream = combinedStream;
+        combinedReadOperation.managingService = this;
 
         this._combinedReadOperations.add(combinedReadOperation);
 
@@ -470,13 +589,24 @@ const RawDataService = exports.RawDataService = class RawDataService extends Dat
 
         if (this.promisesReadCompletionOperation && combinedCompletionPromise) {
             combinedCompletionPromise.then((combinedCompletionOperation) => {
+                
                 if (readOperationParts.isSettled) {
                     return;
                 }
                 if (combinedCompletionOperation && combinedCompletionOperation.type === DataOperation.Type.ReadFailedOperation) {
                     this._failCombinedReadOperations(readOperationParts, combinedCompletionOperation.data);
                 }
-                //Otherwise results are distributed once combinedStream is done
+                /*
+                    A ReadCompletedOperation doesn't settle the original read operations: it's received
+                    before combinedStream is done, as handleReadCompletedOperation() resolves the completion
+                    right away while rawDataDone() only completes the stream once mapping is over.
+                    Settling here would resolve the original completions with empty data and make
+                    _distributeCombinedReadOperationResults() bail out, so the original streams would
+                    never be done and their fetches never resolve.
+
+                    Results are distributed, and the original completions resolved with them,
+                    once combinedStream is done.
+                */
             }, (error) => {
                 this._failCombinedReadOperations(readOperationParts, error);
             });
@@ -496,43 +626,121 @@ const RawDataService = exports.RawDataService = class RawDataService extends Dat
 
         for (let i = 0, readOperations = readOperationParts.readOperations, countI = readOperations.length; (i < countI); i++) {
             let iReadOperation = readOperations[i],
-                iCompletionPromiseResolve = readOperationParts.completionPromiseResolveByReadOperation.get(iReadOperation),
                 iResult;
 
             try {
                 iResult = this._handleReadOperationWithDelegate(iReadOperation);
             } catch (error) {
+                //Was console.error(e): `e` isn't defined here, so the catch block itself threw a ReferenceError
+                console.error(error);
                 iReadOperation.dataStream.dataError(error);
                 iResult = this.responseOperationForReadOperation(iReadOperation, error, null);
             }
-            iCompletionPromiseResolve?.(iResult);
+            this._resolveReadOperationForPartsAndResult(readOperationParts, iReadOperation, iResult);
         }
     }
 
+    _resolveReadOperationForPartsAndResult(readOperationParts, readOperation, result) {
+        let completionPromiseResolve = readOperationParts.completionPromiseResolveByReadOperation.get(readOperation)
+        if (result && result.then && completionPromiseResolve) {
+            result.then(function (output) {
+                completionPromiseResolve(output);
+            });
+        } else if (completionPromiseResolve) {
+            completionPromiseResolve(result);
+        }
+        //Otherwise, the service does not promise a completion operation
+    }
+
     /**
-     * Resolves the completion promise of readOperation, if any, with a completion operation
-     * specific to readOperation: a ReadCompletedOperation whose data are the data objects
-     * distributed to readOperation's dataStream, or a ReadFailedOperation if error is provided.
+     * Answers readOperation, one of the original read operations of a combined read operation,
+     * by dispatching a completion operation specific to it: a ReadCompletedOperation whose data
+     * are the data objects belonging to readOperation, or a ReadFailedOperation if error is provided.
+     * Once that operation is done propagating, readOperation's completion promise, if any,
+     * is resolved with it.
      *
-     * Note: unlike completion operations dispatched by a RawDataService, data contains mapped
-     * data objects, not raw data.
+     * Why dispatch rather than feeding readOperation.dataStream directly:
+     *
+     * The combined read operation is private to this service, but readOperation isn't: it was
+     * dispatched to every RawDataService handling its target, one after the other, and this service
+     * is only one of them. What this service found is its share of the answer, not necessarily the
+     * whole answer. For example, a SynchronizationDataService whose destination data service found
+     * nothing lets its origin data services have a shot at readOperation: it stops the propagation
+     * of the destination's empty ReadCompletedOperation, so it never reaches the destination's
+     * handleReadCompletedOperation(), which would otherwise mark the stream done.
+     *
+     * Completing readOperation.dataStream here would bypass that coordination: the stream would
+     * resolve with this service's results (possibly none) before the next services handling
+     * readOperation even received it, and their results would never reach whoever fetched them.
+     *
+     * Dispatching gives readOperation the same completion an uncombined read operation would get:
+     * - Coordinators see it in their capture listeners and can stop it, as they would have
+     *   if readOperation hadn't been combined.
+     * - If nothing stops it, our own handleReadCompletedOperation() / handleReadFailedOperation()
+     *   finds readOperation.dataStream through the operation's referrer and feeds and completes it,
+     *   or rejects it.
+     *
+     * The completion promise is resolved only once propagation is over (including the promises
+     * listeners return), so that by the time the EventManager hands readOperation to the next
+     * service, coordinators have already decided wether that should happen at all,
+     * e.g. by calling readOperation.stopImmediatePropagation() when data was found.
+     *
+     * Note: unlike completion operations a RawDataService dispatches from its raw results,
+     * data contains already mapped data objects (DataObject instances). Handlers tell them apart
+     * from raw data with instanceof DataObject, e.g. handleReadUpdateOperation() adds them to
+     * the stream as is rather than mapping them again.
      *
      * @private
      * @method
+     * @argument {Object} readOperationParts
+     * @argument {DataOperation} readOperation - one of readOperationParts.readOperations
+     * @argument {?Error} error - if provided, readOperation failed with that error
+     * @argument {?Array<Object>} values - the data objects belonging to readOperation, when there's no error
      */
-    _resolveCombinedReadOperationCompletion(readOperationParts, readOperation, error) {
-        let completionPromiseResolve = readOperationParts.completionPromiseResolveByReadOperation.get(readOperation);
+    _dispatchCombinedReadOperationResponse(readOperationParts, readOperation, error, values) {
+        let completionPromiseResolve = readOperationParts.completionPromiseResolveByReadOperation.get(readOperation),
+            responseOperation = error
+                ? this.responseOperationForReadOperation(readOperation, error, null)
+                : this.responseOperationForReadOperation(readOperation, null, values || []);
+
+        try {
+            responseOperation.target.dispatchEvent(responseOperation);
+        } catch (dispatchError) {
+            /*
+                Dispatching failed before reaching the handler that would have settled readOperation's
+                stream, so we settle it here: nobody else will, and the fetch would otherwise never resolve.
+            */
+            console.error(dispatchError);
+            readOperation.dataStream.dataError(dispatchError);
+            completionPromiseResolve?.(this.responseOperationForReadOperation(readOperation, dispatchError, null));
+            return;
+        }
 
         if (completionPromiseResolve) {
-            completionPromiseResolve(error
-                ? this.responseOperationForReadOperation(readOperation, error, null)
-                : this.responseOperationForReadOperation(readOperation, null, readOperation.dataStream.data.slice()));
+            /*
+                propagationPromise is only set by the EventManager when a listener returns a promise,
+                Promise.resolve() covers both cases. We resolve even if propagation rejects: the completion
+                promise is how the EventManager knows it can resume readOperation's own propagation,
+                which must not be held up forever.
+            */
+            Promise.resolve(responseOperation.propagationPromise).then(function () {
+                completionPromiseResolve(responseOperation);
+            }, function (propagationError) {
+                console.error(propagationError);
+                completionPromiseResolve(responseOperation);
+            });
         }
     }
 
     /**
      * Distributes the data objects resulting from a combined read operation to each original
-     * read operation's dataStream, based on its criteria, then marks those streams done.
+     * read operation, by dispatching a ReadCompletedOperation answering it,
+     * see _dispatchCombinedReadOperationResponse().
+     *
+     * - Read operations for an object's property (rawDataPrimaryKeyCriteria with readExpressions)
+     *   receive the values matching them by data identifier, see _combinedReadValuesForPrimaryKeyReadOperation().
+     *   Those for which this can't be done reliably are handled individually instead.
+     * - Other read operations receive the values whose snapshot satisfy their criteria.
      *
      * @private
      * @method
@@ -546,72 +754,314 @@ const RawDataService = exports.RawDataService = class RawDataService extends Dat
         readOperationParts.isSettled = true;
 
         let readOperations = readOperationParts.readOperations,
-            i, countI, iReadOperation, iStream, iCriteria,
+            readOperationsToHandleIndividually,
+            i, countI, iReadOperation, iCriteria, iValues,
             combinedReadValuesSnapshots,
             j, countJ = combinedReadValues ? combinedReadValues.length : 0, jValue, jSnapshot;
 
         for (i = 0, countI = readOperations.length; (i < countI); i++) {
             iReadOperation = readOperations[i];
-            iStream = iReadOperation.dataStream;
             iCriteria = iReadOperation.criteria;
 
+            /*
+                The values belonging to iReadOperation are collected in iValues rather than added to its
+                dataStream right away: they're delivered by the ReadCompletedOperation dispatched for
+                iReadOperation below, so that whoever coordinates the services handling iReadOperation
+                gets a say before its dataStream is fed and done. See _dispatchCombinedReadOperationResponse().
+            */
             try {
-                let iReadExpressions = iReadOperation._data && iReadOperation._data.readExpressions;
-                if (iReadExpressions && iReadExpressions.length && iCriteria && iCriteria.parameters) {
-                    let firstValueDataIdentifier = countJ > 0 && this.dataIdentifierForObject(combinedReadValues[0]),
-                        mappingService = (firstValueDataIdentifier && firstValueDataIdentifier.dataService) || this,
-                        mapping = mappingService.mappingForType(iReadOperation.target),
-                        rule = mapping && mapping.objectMappingRuleForPropertyName(iReadExpressions[0]);
+                iValues = this._combinedReadValuesForPrimaryKeyReadOperation(iReadOperation, combinedReadValues);
 
-                    if (rule && rule.converter && rule.converter.convertCriteriaForValue) {
-                        iCriteria = rule.converter.convertCriteriaForValue(typeof iCriteria.parameters === "string" ? iCriteria.parameters : iCriteria.parameters.id);
-                    }
-                }
+                if (iValues === undefined) {
+                    (readOperationsToHandleIndividually || (readOperationsToHandleIndividually = [])).push(iReadOperation);
+                    continue;
+                } else if (!iValues) {
+                    iValues = [];
+                    for (j = 0; (j < countJ); j++) {
+                        jValue = combinedReadValues[j];
+                        jSnapshot = combinedReadValuesSnapshots && combinedReadValuesSnapshots[j];
+                        if (!jSnapshot) {
+                            //In a multi-origin world, we have to use where the current object actually came from:
+                            let jDataIdentifier = this.dataIdentifierForObject(jValue),
+                                jDataService = (jDataIdentifier && jDataIdentifier.dataService) || this;
 
-                for (j = 0; (j < countJ); j++) {
-                    jValue = combinedReadValues[j];
-                    jSnapshot = combinedReadValuesSnapshots && combinedReadValuesSnapshots[j];
-                    if (!jSnapshot) {
-                        //In a multi-origin world, we have to use where the current object actually came from:
-                        let jDataIdentifier = this.dataIdentifierForObject(jValue),
-                            jDataService = (jDataIdentifier && jDataIdentifier.dataService) || this;
+                            jSnapshot = jDataService.snapshotForObject(jValue);
+                            (combinedReadValuesSnapshots || (combinedReadValuesSnapshots = []))[j] = jSnapshot;
+                        }
 
-                        jSnapshot = jDataService.snapshotForObject(jValue);
-                        (combinedReadValuesSnapshots || (combinedReadValuesSnapshots = []))[j] = jSnapshot;
-                    }
-
-                    if ((jSnapshot && iCriteria.evaluate(jSnapshot)) || (countI === 1 && countJ === 1)) {
-                        if (iCriteria.parameters && iCriteria.parameters.indexByEntry) {
-                            /***
-                             * The desired behavior when fetching with a parameter array (e.g. [a, b, c].has(id))
-                             * is to return the results in the same order as the parameters. When doing a combined read,
-                             * PostGreSQLService can only check that a row *exists* in the parameter array. It cannot ensure
-                             * the order.
-                             *
-                             * E.g. say the parameters array is ["aaa", "bbb", "ccc"]. PostgreSQL may return
-                             * [{id: "bbb"}, {id: "ccc"}, {id: "aaa"}].
-                             *
-                             * The method below utilizes rawData.<sourcePropertyName>.indexByEntry to correct the order
-                             */
-                            this._insertIntoResultBasedOnPositionInCriteria(jValue, iStream.data, iCriteria);
-                        } else {
-                            iStream.addData(jValue);
+                        if (this._combinedReadValueSatisfiesCriteria(jValue, jSnapshot, iCriteria) || (countI === 1 && countJ === 1)) {
+                            if (iCriteria.parameters && iCriteria.parameters.indexByEntry) {
+                                /***
+                                 * The desired behavior when fetching with a parameter array (e.g. [a, b, c].has(id))
+                                 * is to return the results in the same order as the parameters. When doing a combined read,
+                                 * PostGreSQLService can only check that a row *exists* in the parameter array. It cannot ensure
+                                 * the order.
+                                 *
+                                 * E.g. say the parameters array is ["aaa", "bbb", "ccc"]. PostgreSQL may return
+                                 * [{id: "bbb"}, {id: "ccc"}, {id: "aaa"}].
+                                 *
+                                 * The method below utilizes rawData.<sourcePropertyName>.indexByEntry to correct the order
+                                 *
+                                 * iValues is ordered the same way, and is what iReadOperation's dataStream will receive.
+                                 */
+                                this._insertIntoResultBasedOnPositionInCriteria(jValue, iValues, iCriteria);
+                            } else {
+                                iValues.push(jValue);
+                            }
                         }
                     }
                 }
-
-                iStream.dataDone();
-                this._resolveCombinedReadOperationCompletion(readOperationParts, iReadOperation);
             } catch (error) {
-                iStream.dataError(error);
-                this._resolveCombinedReadOperationCompletion(readOperationParts, iReadOperation, error);
+                this._dispatchCombinedReadOperationResponse(readOperationParts, iReadOperation, error, null);
+                continue;
             }
+
+            this._dispatchCombinedReadOperationResponse(readOperationParts, iReadOperation, null, iValues);
+        }
+
+        /*
+            Read operations whose values can't be told apart from other read operations' in the combined result
+            get their own read
+        */
+        for (i = 0, countI = readOperationsToHandleIndividually ? readOperationsToHandleIndividually.length : 0; (i < countI); i++) {
+            let iResult;
+            iReadOperation = readOperationsToHandleIndividually[i];
+            try {
+                iResult = this._handleReadOperationWithDelegate(iReadOperation);
+            } catch (error) {
+                iReadOperation.dataStream.dataError(error);
+                iResult = this.responseOperationForReadOperation(iReadOperation, error, null);
+            }
+            this._resolveReadOperationForPartsAndResult(readOperationParts, iReadOperation, iResult);
         }
     }
 
     /**
-     * Rejects the dataStream of each read operation of readOperationParts with error,
-     * and resolves their completion promise, if any, with a ReadFailedOperation
+     * Answers wether a value of a combined read operation belongs to the original read operation
+     * whose criteria is passed.
+     *
+     * Criteria are generally expressed in terms of raw data, so they're evaluated on the value's snapshot.
+     * Except for criteria reading the dataIdentifier of the object, like "dataIdentifier == $": that's how
+     * the framework designates objects, but dataIdentifier isn't raw data and snapshots don't have it.
+     * Those are evaluated on the data object.
+     *
+     * @protected
+     * @method
+     * @argument {Object} value - a data object returned by the combined read operation
+     * @argument {Object} snapshot - value's snapshot, if any
+     * @argument {Criteria} criteria - the original read operation's criteria
+     * @returns {Boolean}
+     */
+    _combinedReadValueSatisfiesCriteria(value, snapshot, criteria) {
+        if (this._criteriaQualifiesDataIdentifier(criteria)) {
+            return !!(value && criteria.evaluate(value));
+        }
+        return !!(snapshot && criteria.evaluate(snapshot));
+    }
+
+    /**
+     * Answers wether criteria reads dataIdentifier on the object it's evaluated on,
+     * as in "dataIdentifier == $" or "dataIdentifier.primaryKey == $",
+     * as opposed to "$dataIdentifier" (a parameter) or "category.dataIdentifier" (another object's).
+     *
+     * @private
+     * @method
+     * @argument {Criteria} criteria
+     * @returns {Boolean}
+     */
+    _criteriaQualifiesDataIdentifier(criteria) {
+        let cache = this.__criteriaQualifiesDataIdentifier || (this.__criteriaQualifiesDataIdentifier = new WeakMap()),
+            result = cache.get(criteria);
+
+        if (result === undefined) {
+            result = this._syntaxQualifiesDataIdentifier(criteria.syntax);
+            cache.set(criteria, result);
+        }
+        return result;
+    }
+
+    _syntaxQualifiesDataIdentifier(syntax) {
+        if (!syntax || typeof syntax !== "object") {
+            return false;
+        }
+        if (syntax.type === "property" && syntax.args &&
+            syntax.args[0] && syntax.args[0].type === "value" &&
+            syntax.args[1] && syntax.args[1].type === "literal" &&
+            syntax.args[1].value === "dataIdentifier") {
+            return true;
+        }
+        if (syntax.args) {
+            for (let i = 0, n = syntax.args.length; i < n; i++) {
+                if (this._syntaxQualifiesDataIdentifier(syntax.args[i])) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns the values of a combined read operation that belong to readOperation, if it reads
+     * properties (readExpressions) of a single object (rawDataPrimaryKeyCriteria), matching them by
+     * data identifier rather than by evaluating a criteria:
+     *
+     * - for a readExpression that isn't a relationship, the object itself, found by type and primary key.
+     * - for a relationship, the objects whose primary key is among the object's raw foreign key values,
+     *   read from the rule's requirements in readOperation.hints.snapshot or the object's snapshot.
+     *
+     * @private
+     * @method
+     * @argument {DataOperation} readOperation
+     * @argument {Array<Object>} combinedReadValues
+     * @returns {null|undefined|Array<Object>} - null if readOperation isn't a read of an object's properties,
+     * undefined if its values can't be reliably identified among combinedReadValues, otherwise its values.
+     */
+    _combinedReadValuesForPrimaryKeyReadOperation(readOperation, combinedReadValues) {
+        let readExpressions = readOperation._data && readOperation._data.readExpressions,
+            primaryKey = readExpressions && readExpressions.length ? this._primaryKeyForReadOperationCriteria(readOperation) : undefined;
+
+        if (primaryKey === undefined) {
+            return null;
+        }
+
+        let target = readOperation.target,
+            mapping = this.mappingForType(target),
+            values = combinedReadValues || [],
+            sourceObject,
+            sourceDataIdentifier,
+            snapshot,
+            includesSourceObject = false,
+            foreignPrimaryKeys,
+            result = [],
+            i, countI;
+
+        if (!mapping) {
+            return undefined;
+        }
+
+        //Find the object being read among the values
+        for (i = 0, countI = values.length; (i < countI); i++) {
+            let iDataIdentifier = this.dataIdentifierForObject(values[i]);
+            if (iDataIdentifier && String(iDataIdentifier.primaryKey) === String(primaryKey) && this._isObjectDescriptorOrDescendant(iDataIdentifier.objectDescriptor, target)) {
+                sourceObject = values[i];
+                sourceDataIdentifier = iDataIdentifier;
+                break;
+            }
+        }
+
+        if (!sourceDataIdentifier) {
+            let dataIdentifierMap = this._typeIdentifierMap.get(target);
+            sourceDataIdentifier = dataIdentifierMap && dataIdentifierMap.get(primaryKey);
+        }
+
+        if (sourceDataIdentifier) {
+            let snapshotService = sourceDataIdentifier.dataService || this;
+            snapshot = snapshotService.snapshotForDataIdentifier && snapshotService.snapshotForDataIdentifier(sourceDataIdentifier);
+        }
+
+        if (readOperation.hints && readOperation.hints.snapshot) {
+            snapshot = Object.assign({}, snapshot, readOperation.hints.snapshot);
+        }
+
+        for (i = 0, countI = readExpressions.length; (i < countI); i++) {
+            let iReadExpression = readExpressions[i],
+                iPropertyDescriptor = target.propertyDescriptorNamed && target.propertyDescriptorNamed(iReadExpression),
+                iRule = mapping.objectMappingRuleForPropertyName(iReadExpression);
+
+            if (!iPropertyDescriptor || !iPropertyDescriptor._valueDescriptorReference) {
+                //Not a relationship: the value comes with the object itself
+                includesSourceObject = true;
+                continue;
+            }
+
+            let iRequirements = iRule && iRule.requirements;
+
+            /*
+                Without the object's raw foreign key values, we can't tell which related objects are its own,
+                as when the foreign key is on the related objects' side (requirements are the object's primary keys)
+            */
+            if (!snapshot || !iRequirements || iRequirements.length === 0 || (mapping.rawDataPrimaryKeys && iRequirements.equals(mapping.rawDataPrimaryKeys))) {
+                return undefined;
+            }
+
+            for (let j = 0, countJ = iRequirements.length; (j < countJ); j++) {
+                if (!snapshot.hasOwnProperty(iRequirements[j])) {
+                    return undefined;
+                }
+                this._addForeignPrimaryKeys(snapshot[iRequirements[j]], (foreignPrimaryKeys || (foreignPrimaryKeys = new Set())));
+            }
+        }
+
+        if (includesSourceObject) {
+            if (!sourceObject) {
+                return undefined;
+            }
+            result.push(sourceObject);
+        }
+
+        if (foreignPrimaryKeys && foreignPrimaryKeys.size) {
+            for (i = 0, countI = values.length; (i < countI); i++) {
+                let iDataIdentifier = values[i] !== sourceObject && this.dataIdentifierForObject(values[i]);
+                if (iDataIdentifier && foreignPrimaryKeys.has(String(iDataIdentifier.primaryKey)) && result.indexOf(values[i]) === -1) {
+                    result.push(values[i]);
+                }
+            }
+        }
+
+        return result;
+    }
+
+    /**
+     * Adds the primary keys referenced by a raw foreign key value, a single value or an array of values,
+     * as strings to compare with DataIdentifier's primaryKey
+     *
+     * @private
+     * @method
+     */
+    _addForeignPrimaryKeys(rawValue, foreignPrimaryKeys) {
+        if (rawValue === undefined || rawValue === null) {
+            return;
+        }
+        if (Array.isArray(rawValue)) {
+            for (let i = 0, countI = rawValue.length; (i < countI); i++) {
+                this._addForeignPrimaryKeys(rawValue[i], foreignPrimaryKeys);
+            }
+        } else if (typeof rawValue === "object") {
+            //Compound keys are JSON stringified in primaryKeyForTypeRawData()
+            foreignPrimaryKeys.add(JSON.stringify(rawValue));
+            if (rawValue.id !== undefined && rawValue.id !== null) {
+                foreignPrimaryKeys.add(String(rawValue.id));
+            }
+        } else {
+            foreignPrimaryKeys.add(String(rawValue));
+        }
+    }
+
+    /**
+     * Returns true if objectDescriptor is ancestorObjectDescriptor or one of its descendants
+     *
+     * @private
+     * @method
+     */
+    _isObjectDescriptorOrDescendant(objectDescriptor, ancestorObjectDescriptor) {
+        while (objectDescriptor) {
+            if (objectDescriptor === ancestorObjectDescriptor) {
+                return true;
+            }
+            objectDescriptor = objectDescriptor.parent;
+        }
+        return false;
+    }
+
+    /**
+     * Fails each read operation of readOperationParts with error by dispatching a ReadFailedOperation
+     * answering it, and resolves their completion promise, if any, with it once propagated.
+     *
+     * Like successful results (see _dispatchCombinedReadOperationResponse()), the failure is this
+     * service's only: other services handling the same read operations may still succeed, and a
+     * coordinator like SynchronizationDataService stops the ReadFailedOperation's propagation while
+     * that's the case. Rejecting the streams directly would bypass it. If nothing stops it,
+     * our handleReadFailedOperation() rejects the stream.
      *
      * @private
      * @method
@@ -625,8 +1075,7 @@ const RawDataService = exports.RawDataService = class RawDataService extends Dat
         readOperationParts.isSettled = true;
 
         for (let i = 0, readOperations = readOperationParts.readOperations, countI = readOperations.length; (i < countI); i++) {
-            readOperations[i].dataStream.dataError(error);
-            this._resolveCombinedReadOperationCompletion(readOperationParts, readOperations[i], error);
+            this._dispatchCombinedReadOperationResponse(readOperationParts, readOperations[i], error, null);
         }
     }
 
@@ -4326,6 +4775,11 @@ RawDataService.addClassProperties({
                 //stream = DataService.mainService.registeredDataStreamForDataOperation(operation),
                 stream = this.contextForPendingDataOperation(operation),
                 // stream = this.referrerContextForDataOperation(operation),
+                /*
+                    Already mapped data objects, as when distributing the results of a combined read operation
+                    (see _dispatchCombinedReadOperationResponse()), are added to the stream as is.
+                    An empty result is treated as raw data, which adds nothing either way.
+                */
                 isRawData = !(records[0] instanceof DataObject),
 
                 streamObjectDescriptor;
@@ -4349,7 +4803,6 @@ RawDataService.addClassProperties({
                 */
 
                 if (!isRawData) {
-                    console.log("handleReadUpdateOperation.addData", operation.data);
                     stream.addData(operation.data);
                 } else if (streamObjectDescriptor === objectDescriptor) {
                     if (records && records.length > 0) {
@@ -4434,7 +4887,17 @@ RawDataService.addClassProperties({
 
     handleReadFailedOperation: {
         value: function (operation) {
-            var stream = this.referrerContextForDataOperation(operation);
+            /*
+                The stream is found among our pending read operations. For a failure we reported ourselves,
+                it can also be found on the failed read operation itself, as in contextForPendingDataOperation():
+                that's needed for read operations we didn't register as pending, like the original read operations
+                of a combined read operation, see _failCombinedReadOperations().
+
+                The fallback is limited to our own failures: failures reported by others (e.g. a SynchronizationDataService
+                giving up) keep relying on the pending registration of the service that issued the read, as before.
+            */
+            var stream = this.referrerContextForDataOperation(operation) ||
+                (operation.rawDataService === this ? operation.referrer?.dataStream : undefined);
             if (stream) {
 
                 this.rawDataError(stream, operation.data);

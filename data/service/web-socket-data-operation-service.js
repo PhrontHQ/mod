@@ -849,6 +849,7 @@ WebSocketDataOperationService.addClassProperties({
     _canCombineReadOperation: {
         value: function (readOperation) {
             return !!this.application.identity && RawDataService.prototype._canCombineReadOperation.call(this, readOperation);
+            // return false;
         }
     },
 

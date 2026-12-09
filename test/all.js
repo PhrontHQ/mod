@@ -136,6 +136,7 @@ module.exports = require("mod/testing/run")
         { name: "spec/data/object-descriptor" },
         "spec/data/property-descriptor",
         { name: "spec/data/raw-data-service" },
+        { name: "spec/data/raw-data-service-combined-read-spec" },
         { name: "spec/data/raw-data-type-mapping-spec" },
         { name: "spec/data/integration", node: false },
 
