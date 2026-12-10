@@ -35,9 +35,10 @@
                 {"@": "OrganizationRegistration"},
                 {"@": "PartyPerformanceIndicatorMeasurement"},
                 {"@": "PartyPerformanceIndicator"},
-                {"@": "RelationshipRoleAssignment"},
-                {"@": "RelationshipRole"},
-                
+                {"@": "AssignableRole"},
+                {"@": "PartyAssignableRole"},
+                {"@": "RoleAssignment"},
+                {"@": "PartyRoleAssignment"},
                 {"@": "postalAddress"},
                 {"@": "partyPostalAddress"},
                 {"@": "image"},
@@ -185,12 +186,17 @@
         "object": "./party/party-performance-indicator.mjson"
     },
 
-    "RelationshipRoleAssignment": {
-        "object": "./party/relationship-role-assignment.mjson"
+    "AssignableRole": {
+        "object": "./assignable-role.mjson"
     },
-
-    "RelationshipRole": {
-        "object": "./party/relationship-role.mjson"
+    "PartyAssignableRole": {
+        "object": "./party/party-assignable-role.mjson"
+    },
+    "RoleAssignment": {
+        "object": "./role-assignment.mjson"
+    },
+    "PartyRoleAssignment": {
+        "object": "./party/party-role-assignment.mjson"
     },
 
     "postalAddress": {
