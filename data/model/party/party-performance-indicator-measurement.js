@@ -1,6 +1,7 @@
 const { Montage } = require("core/core");
 const { DataObject } = require("../data-object");
 const { Quantity } = require("../quantity");
+const { OrderDirection } = require("../order-rule");
 const evaluate = require("core/frb/evaluate");
 
 /**
@@ -26,6 +27,15 @@ const evaluate = require("core/frb/evaluate");
  * PartyPerformanceIndicator, the indicator and its type chain.
  * providedPerformance is never modified here.
  *
+ * Performance values: for an indicator with a performanceValueDescriptor
+ * (e.g. Top 5 EOL Concerns), the performance is a ranked list of {value, quantity}
+ * entries instead of one quantity: providedPerformanceValues, calculatedPerformanceValues,
+ * and performanceValues for the one that applies. rankPerformanceValues() orders and
+ * trims them with the indicator's order rule and cardinality range.
+ * TODO: calculating them (a DataQuery built from the indicator's
+ * performanceValueDescriptor and performanceValueConstraint, the subject and the
+ * measuredTimeRange) isn't implemented: calculate() only computes quantities.
+ *
  * @class PartyPerformanceIndicatorMeasurement
  * @extends DataObject
  */
@@ -44,6 +54,10 @@ class PartyPerformanceIndicatorMeasurement extends DataObject {
             calculatedPerformance: { value: undefined },
             /** @type {Quantity} entered or imported */
             providedPerformance: { value: undefined },
+            /** @type {Array<{value: Object, quantity: Quantity}>} ours, ranked */
+            calculatedPerformanceValues: { value: undefined },
+            /** @type {Array<{value: Object, quantity: Quantity}>} entered or imported */
+            providedPerformanceValues: { value: undefined },
             /** @type {boolean|undefined} undefined = unknown */
             isSuccessCriteriaMet: { value: undefined },
             /** @type {boolean|undefined} evaluated only when the success criteria aren't met */
@@ -62,6 +76,39 @@ class PartyPerformanceIndicatorMeasurement extends DataObject {
      */
     get performance() {
         return this.providedPerformance || this.calculatedPerformance;
+    }
+
+    /**
+     * Same precedence as performance, for an indicator with a
+     * performanceValueDescriptor. An empty provided array (none) still wins.
+     * @type {Array<{value: Object, quantity: Quantity}>|undefined}
+     */
+    get performanceValues() {
+        const provided = this.providedPerformanceValues;
+        return provided !== undefined && provided !== null ? provided : this.calculatedPerformanceValues;
+    }
+
+    /**
+     * Entries ordered by the indicator's performanceValueOrderRule, then cut to
+     * its maximum count. Doesn't modify the array passed.
+     *
+     * Compares OrderDirection.Descending itself: Array's sortedArrayWithOrderRules
+     * (order-rule.js) only reverses for the legacy DESCENDING object.
+     * @param {Array<{value: Object, quantity: Quantity}>} entries
+     * @returns {Array<{value: Object, quantity: Quantity}>}
+     */
+    rankPerformanceValues(entries) {
+        const indicator = this.performanceIndicator;
+        let ranked = Array.from(entries || []);
+        const rule = indicator && indicator.performanceValueOrderRule;
+        if (rule && rule.expression) {
+            const isDescending = rule.order === OrderDirection.Descending || !!(rule.order && rule.order.name === "Descending");
+            const keyed = ranked.map((entry) => [evaluate(rule.expression, entry), entry]);
+            keyed.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0) * (isDescending ? -1 : 1));
+            ranked = keyed.map(([, entry]) => entry);
+        }
+        const maximum = indicator ? indicator.performanceValueMaximumCount : Infinity;
+        return maximum === Infinity ? ranked : ranked.slice(0, maximum);
     }
 
     /**
@@ -253,6 +300,72 @@ class PartyPerformanceIndicatorMeasurement extends DataObject {
                 return !!(value.unit && units.length && !units.includes(value.unit));
             })
             .map(([identifier]) => identifier);
+    }
+
+    /** @type {number[]} indexes of calculatedPerformanceValues entries that don't fit the indicator */
+    get invalidCalculatedPerformanceValueIndexes() {
+        return this._invalidPerformanceValueIndexes(this.calculatedPerformanceValues);
+    }
+
+    /** @type {number[]} indexes of providedPerformanceValues entries that don't fit the indicator */
+    get invalidProvidedPerformanceValueIndexes() {
+        return this._invalidPerformanceValueIndexes(this.providedPerformanceValues);
+    }
+
+    /** @type {boolean} within the indicator's cardinality range */
+    get calculatedPerformanceValueCountAllowed() {
+        return this._performanceValueCountAllowed(this.calculatedPerformanceValues);
+    }
+
+    /** @type {boolean} within the indicator's cardinality range */
+    get providedPerformanceValueCountAllowed() {
+        return this._performanceValueCountAllowed(this.providedPerformanceValues);
+    }
+
+    /**
+     * An entry doesn't fit when the indicator has no performanceValueDescriptor,
+     * the value is missing or of another descriptor, the value doesn't satisfy
+     * performanceValueConstraint (evaluated with the value as source and the
+     * constraint's parameters), or, when the indicator has a quantityType, the
+     * quantity is missing, of another quantity type, or in an unsupported unit.
+     * @private
+     * @param {Array<{value: Object, quantity: Quantity}>|undefined} entries
+     * @returns {number[]}
+     */
+    _invalidPerformanceValueIndexes(entries) {
+        const indicator = this.performanceIndicator;
+        if (!indicator || !entries) return [];
+        const descriptor = indicator.performanceValueDescriptor;
+        const constraint = indicator.performanceValueConstraint;
+        const quantityType = indicator.quantityType;
+        const units = indicator.supportedUnits;
+        const invalid = [];
+        entries.forEach((entry, index) => {
+            const value = entry && entry.value;
+            let isValid = !!(descriptor && value);
+            if (isValid && value.objectDescriptor && value.objectDescriptor !== descriptor) isValid = false;
+            if (isValid && constraint && constraint.expression) {
+                isValid = !!evaluate(constraint.expression, value, constraint.parameters);
+            }
+            if (isValid && quantityType) {
+                const quantity = entry.quantity;
+                if (!quantity || (quantity.quantityType && quantity.quantityType !== quantityType)) isValid = false;
+                else if (quantity.unit && units.length && !units.includes(quantity.unit)) isValid = false;
+            }
+            if (!isValid) invalid.push(index);
+        });
+        return invalid;
+    }
+
+    /**
+     * @private
+     * @param {Array|undefined} entries
+     * @returns {boolean}
+     */
+    _performanceValueCountAllowed(entries) {
+        const indicator = this.performanceIndicator;
+        if (!indicator || !entries) return true;
+        return entries.length >= indicator.performanceValueMinimumCount && entries.length <= indicator.performanceValueMaximumCount;
     }
 
     /**

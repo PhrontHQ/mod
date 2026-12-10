@@ -3,7 +3,7 @@
         "prototype": "core/meta/module-object-descriptor",
         "values": {
             "name": "PartyPerformanceIndicatorMeasurement",
-            "description": "A performance indicator's results for one subject over one measured time range: the value of each variable (Quantities), the performance we calculate, the performance provided from outside, the performance target, and whether the success and warning criteria are met. At most one per (performanceIndicator, subject, measuredTimeRange). Replaces PerformanceIndicatorMeasurement.",
+            "description": "A performance indicator's results for one subject over one measured time range: the value of each variable (Quantities), the performance we calculate, the performance provided from outside (one quantity, or for an indicator with a performanceValueDescriptor, performance values such as a Top 5 of Issues), the performance target, and whether the success and warning criteria are met. At most one per (performanceIndicator, subject, measuredTimeRange). Replaces PerformanceIndicatorMeasurement.",
             "propertyDescriptors": [
                 {
                     "@": "performanceIndicator"
@@ -28,6 +28,15 @@
                 },
                 {
                     "@": "performance"
+                },
+                {
+                    "@": "calculatedPerformanceValues"
+                },
+                {
+                    "@": "providedPerformanceValues"
+                },
+                {
+                    "@": "performanceValues"
                 },
                 {
                     "@": "performanceTarget"
@@ -60,6 +69,12 @@
                 },
                 {
                     "@": "variableValuesAllowedRule"
+                },
+                {
+                    "@": "calculatedPerformanceValuesAllowedRule"
+                },
+                {
+                    "@": "providedPerformanceValuesAllowedRule"
                 }
             ],
             "objectDescriptorModule": {
@@ -198,6 +213,35 @@
             "isSerializable": false,
             "readOnly": true,
             "description": "Derived, provisional (open question 6.1): providedPerformance if set, else calculatedPerformance. What boards show and the criteria are evaluated with."
+        }
+    },
+    "calculatedPerformanceValues": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "calculatedPerformanceValues",
+            "valueType": "array",
+            "cardinality": -1,
+            "description": "For an indicator with a performanceValueDescriptor: the values computed by the Control Center, ranked by the indicator's performanceValueOrderRule. Each entry is {value, quantity}: an object of the indicator's performanceValueDescriptor and, when the indicator has a quantityType, its Quantity, e.g. an Issue kind and its 12 occurrences. Stored as jsonb, like variableValues: each value as its primary key, resolved with the indicator's performanceValueDescriptor. Recomputed when inputs change."
+        }
+    },
+    "providedPerformanceValues": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "providedPerformanceValues",
+            "valueType": "array",
+            "cardinality": -1,
+            "description": "Performance values calculated outside the Control Center, entered by a user or imported, e.g. a Top 5 from QLS. Same form as calculatedPerformanceValues. An empty array means none (no concerns), unlike unset. Never modified by a recalculation."
+        }
+    },
+    "performanceValues": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "performanceValues",
+            "valueType": "array",
+            "cardinality": -1,
+            "isSerializable": false,
+            "readOnly": true,
+            "description": "Derived, provisional like performance (open question 6.1): providedPerformanceValues if set, else calculatedPerformanceValues. What boards show for an indicator with a performanceValueDescriptor."
         }
     },
     "performanceTarget": {
@@ -341,6 +385,46 @@
         "prototype": "core/criteria",
         "values": {
             "expression": "!variableValues || invalidVariableValueIdentifiers.length == 0"
+        }
+    },
+    "calculatedPerformanceValuesAllowedRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "calculatedPerformanceValuesAllowed",
+            "message": "Calculated performance values don't fit the indicator: too many or too few for its cardinality range, not of its performanceValueDescriptor, not satisfying its performanceValueConstraint, or with a quantity of another quantity type or in a unit it doesn't support.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "calculatedPerformanceValuesAllowedCriteria"
+            }
+        }
+    },
+    "calculatedPerformanceValuesAllowedCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!calculatedPerformanceValues || calculatedPerformanceValueCountAllowed && invalidCalculatedPerformanceValueIndexes.length == 0"
+        }
+    },
+    "providedPerformanceValuesAllowedRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "providedPerformanceValuesAllowed",
+            "message": "Provided performance values don't fit the indicator: too many or too few for its cardinality range, not of its performanceValueDescriptor, not satisfying its performanceValueConstraint, or with a quantity of another quantity type or in a unit it doesn't support.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "providedPerformanceValuesAllowedCriteria"
+            }
+        }
+    },
+    "providedPerformanceValuesAllowedCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!providedPerformanceValues || providedPerformanceValueCountAllowed && invalidProvidedPerformanceValueIndexes.length == 0"
         }
     },
     "CriteriaDescriptor": {

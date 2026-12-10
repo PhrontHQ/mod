@@ -1,5 +1,6 @@
 const { Montage } = require("core/core");
 const { DataObject } = require("./data-object");
+const { Range } = require("core/range");
 const {
     syntaxError,
     syntaxOrUndefined,
@@ -10,6 +11,12 @@ const {
 } = require("./performance-indicator-expressions");
 
 /**
+ * Default performanceValueCardinalityRange: exactly one value. Shared: don't modify it.
+ * @type {Range}
+ */
+const ONE_VALUE = new Range(1, 1);
+
+/**
  * An abstract performance indicator definition, e.g. Lost Time Case Rate.
  *
  * Patterns (e.g. "Ratio of sums") are performance indicators used as types.
@@ -18,6 +25,13 @@ const {
  * one time range are PartyPerformanceIndicatorMeasurements. A party tracks it
  * through a PartyPerformanceIndicator, which can override its performance
  * target, success criteria and warning criteria.
+ *
+ * Its performance is one quantity of quantityType, unless it has a
+ * performanceValueDescriptor: its values are then objects of that kind, e.g.
+ * Issues for Top 5 EOL Concerns, each with a quantity of quantityType (its
+ * number of occurrences). performanceValueConstraint, performanceValueCardinalityRange
+ * and performanceValueOrderRule say which objects, how many, and in which order.
+ * A measurement holds them in its performanceValues.
  *
  * Naming: for collections merged along the type chain, ownX is what the
  * indicator declares and x is the merge (ownVariables / variables). A single
@@ -99,6 +113,46 @@ class PerformanceIndicator extends DataObject {
         this._quantityType = value;
     }
 
+    /**
+     * The kind of object performance values are. Unset: one quantity.
+     * @type {ObjectDescriptor}
+     */
+    get performanceValueDescriptor() {
+        return this._ownOrType("performanceValueDescriptor");
+    }
+    set performanceValueDescriptor(value) {
+        this._performanceValueDescriptor = value;
+    }
+
+    /** @type {Criteria} evaluated with each performance value as source */
+    get performanceValueConstraint() {
+        return this._ownOrType("performanceValueConstraint");
+    }
+    set performanceValueConstraint(value) {
+        this._performanceValueConstraint = value;
+    }
+
+    /**
+     * How many performance values a measurement has. Unset along the whole
+     * type chain: [1,1].
+     * @type {Range<number>}
+     */
+    get performanceValueCardinalityRange() {
+        const value = this._ownOrType("performanceValueCardinalityRange");
+        return value === undefined || value === null ? ONE_VALUE : value;
+    }
+    set performanceValueCardinalityRange(value) {
+        this._performanceValueCardinalityRange = value;
+    }
+
+    /** @type {OrderRule} evaluated on each {value, quantity} entry */
+    get performanceValueOrderRule() {
+        return this._ownOrType("performanceValueOrderRule");
+    }
+    set performanceValueOrderRule(value) {
+        this._performanceValueOrderRule = value;
+    }
+
     /** @type {string} FRB, evaluated with parameters ($) */
     get formula() {
         return this._ownOrType("formula");
@@ -169,6 +223,29 @@ class PerformanceIndicator extends DataObject {
      */
     variableWithIdentifier(identifier) {
         return this.variables.find((variable) => variable.identifier === identifier);
+    }
+
+    /**
+     * Fewest performance values a measurement can have, whatever the range's
+     * bounds: PostgreSQL turns [0,5] into [0,6).
+     * @type {number}
+     */
+    get performanceValueMinimumCount() {
+        const range = this.performanceValueCardinalityRange;
+        const begin = range.begin;
+        if (begin === undefined || begin === null || begin === -Infinity) return 0;
+        return range.bounds && range.bounds[0] === "(" ? begin + 1 : begin;
+    }
+
+    /**
+     * Most performance values a measurement can have; Infinity when the range has no end.
+     * @type {number}
+     */
+    get performanceValueMaximumCount() {
+        const range = this.performanceValueCardinalityRange;
+        const end = range.end;
+        if (end === undefined || end === null || end === Infinity) return Infinity;
+        return range.bounds && range.bounds[1] === ")" ? end - 1 : end;
     }
 
     /**
@@ -280,6 +357,14 @@ class PerformanceIndicator extends DataObject {
         const possible = quantityType ? quantityType.possibleUnits : [];
         if (!possible.length) return [];
         return (this.ownSupportedUnits || []).filter((unit) => !possible.includes(unit));
+    }
+
+    /** @type {boolean} from a whole number >= 0 to a whole number >= 1 (and >= the minimum), or no end */
+    get performanceValueCardinalityRangeIsValid() {
+        const minimum = this.performanceValueMinimumCount;
+        const maximum = this.performanceValueMaximumCount;
+        if (!Number.isInteger(minimum) || minimum < 0) return false;
+        return maximum === Infinity || (Number.isInteger(maximum) && maximum >= 1 && maximum >= minimum);
     }
 
     /** @type {string[]} */

@@ -3,7 +3,7 @@
         "prototype": "core/meta/module-object-descriptor",
         "values": {
             "name": "PerformanceIndicator",
-            "description": "An abstract performance indicator definition, e.g. Lost Time Case Rate: what is measured, in which units, from which variables, how its value is calculated, and its default performance target, success criteria and warning criteria. Calculation patterns (e.g. 'Ratio of sums') are performance indicators used as types: an indicator inherits its type's formula, and its variableMapping maps its own variables to the type's. A party tracks it through a PartyPerformanceIndicator; its values for one party and time range are PartyPerformanceIndicatorMeasurements.",
+            "description": "An abstract performance indicator definition, e.g. Lost Time Case Rate: what is measured, in which units, from which variables, how its value is calculated, and its default performance target, success criteria and warning criteria. Calculation patterns (e.g. 'Ratio of sums') are performance indicators used as types: an indicator inherits its type's formula, and its variableMapping maps its own variables to the type's. A party tracks it through a PartyPerformanceIndicator; its values for one party and time range are PartyPerformanceIndicatorMeasurements. Its performance is one quantity of quantityType or, with a performanceValueDescriptor, values of that kind (e.g. Issues for Top 5 EOL Concerns), each with a quantity of quantityType: see the performanceValue properties.",
             "propertyDescriptors": [
                 {
                     "@": "name"
@@ -22,6 +22,18 @@
                 },
                 {
                     "@": "supportedUnits"
+                },
+                {
+                    "@": "performanceValueDescriptor"
+                },
+                {
+                    "@": "performanceValueConstraint"
+                },
+                {
+                    "@": "performanceValueCardinalityRange"
+                },
+                {
+                    "@": "performanceValueOrderRule"
                 },
                 {
                     "@": "ownVariables"
@@ -75,6 +87,18 @@
                 },
                 {
                     "@": "warningCriteriaNeedsSuccessCriteriaRule"
+                },
+                {
+                    "@": "performanceValueCardinalityRangeValidRule"
+                },
+                {
+                    "@": "quantityPerformanceIsSingleRule"
+                },
+                {
+                    "@": "performanceValueConstraintNeedsDescriptorRule"
+                },
+                {
+                    "@": "performanceValueOrderRuleNeedsDescriptorRule"
                 }
             ],
             "objectDescriptorModule": {
@@ -106,6 +130,12 @@
     },
     "CriteriaDescriptor": {
         "object": "core/criteria.mjson"
+    },
+    "OrderRuleDescriptor": {
+        "object": "./order-rule.mjson"
+    },
+    "RangeDescriptor": {
+        "object": "core/range.mjson"
     },
     "PerformanceIndicatorVariableDescriptor": {
         "object": "./performance-indicator-variable.mjson"
@@ -161,7 +191,7 @@
             "valueDescriptor": {
                 "@": "QuantityDescriptor"
             },
-            "description": "The quantity type of the result (a Quantity prototype), e.g. a rate of cases per hours worked. Reading it returns this indicator's value, else its type's."
+            "description": "The quantity type of the performance (a Quantity prototype), e.g. a rate of cases per hours worked. With a performanceValueDescriptor, the quantity each value comes with, e.g. its number of occurrences. Reading it returns this indicator's value, else its type's."
         }
     },
     "ownSupportedUnits": {
@@ -173,7 +203,7 @@
             "valueDescriptor": {
                 "@": "UnitDescriptor"
             },
-            "description": "Units the result can be displayed and entered in, e.g. per 200,000 h (OSHA), per 1,000,000 h. Must be among the quantity type's possible units."
+            "description": "Units the performance can be displayed and entered in, e.g. per 200,000 h (OSHA), per 1,000,000 h. Must be among the quantity type's possible units."
         }
     },
     "supportedUnits": {
@@ -188,6 +218,52 @@
             "isSerializable": false,
             "readOnly": true,
             "description": "Derived: ownSupportedUnits, falling back along the type chain, then to the quantity type's possible units."
+        }
+    },
+    "performanceValueDescriptor": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "performanceValueDescriptor",
+            "valueType": "object",
+            "cardinality": 1,
+            "description": "The kind of object the performance values are, as an ObjectDescriptor, e.g. Issue for Top 5 EOL Concerns. Unset: the performance is one quantity of quantityType. Set: each value is an object of this kind, with a quantity of quantityType (e.g. its number of occurrences) when quantityType is set. Until ObjectDescriptors are stored in the database, saved as the descriptor's module id, like DataObject's fullModuleId. Reading it returns this indicator's value, else its type's."
+        }
+    },
+    "performanceValueConstraint": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "performanceValueConstraint",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "CriteriaDescriptor"
+            },
+            "description": "Criteria every performance value must satisfy, evaluated with the value as source, e.g. 'isType && typeChain.has($kind)' with the EOL concern kind as parameter. Checks provided values; for calculated values, it's the criteria of the query, combined with the measurement's subject and time range. Only with a performanceValueDescriptor. Reading it returns this indicator's value, else its type's."
+        }
+    },
+    "performanceValueCardinalityRange": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "performanceValueCardinalityRange",
+            "valueType": "number",
+            "collectionValueType": "range",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "RangeDescriptor"
+            },
+            "description": "How many performance values a measurement has: [1,1] (default) for one, e.g. a rate or 'the top EOL concern'; [0,5] for a Top 5, which can have fewer; no end for no maximum. Without a performanceValueDescriptor, at most 1. Stored as a PostgreSQL range, which turns [0,5] into [0,6): compare with the derived minimum and maximum counts, not the range's end. Reading it returns this indicator's value, else its type's, else [1,1]."
+        }
+    },
+    "performanceValueOrderRule": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "performanceValueOrderRule",
+            "valueType": "object",
+            "cardinality": 1,
+            "valueDescriptor": {
+                "@": "OrderRuleDescriptor"
+            },
+            "description": "How performance values are ranked: an OrderRule evaluated on each {value, quantity} entry, e.g. 'quantity.canonicalValue', Descending, for the most frequent or longest first. Also decides which values are kept when there are more than the cardinality range allows. Only with a performanceValueDescriptor. Reading it returns this indicator's value, else its type's."
         }
     },
     "ownVariables": {
@@ -452,6 +528,86 @@
         "prototype": "core/criteria",
         "values": {
             "expression": "!warningCriteria || successCriteria.defined()"
+        }
+    },
+    "performanceValueCardinalityRangeValidRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "performanceValueCardinalityRangeValid",
+            "message": "The performance value cardinality range must go from a whole number of at least 0 to a whole number of at least 1, or have no end.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "performanceValueCardinalityRangeValidCriteria"
+            }
+        }
+    },
+    "performanceValueCardinalityRangeValidCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "performanceValueCardinalityRange == null || performanceValueCardinalityRangeIsValid"
+        }
+    },
+    "quantityPerformanceIsSingleRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "quantityPerformanceIsSingle",
+            "message": "Without a performanceValueDescriptor, the performance is one quantity: the cardinality range can't allow more than 1.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "quantityPerformanceIsSingleCriteria"
+            }
+        }
+    },
+    "quantityPerformanceIsSingleCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "performanceValueDescriptor.defined() || performanceValueCardinalityRange == null || performanceValueMaximumCount <= 1"
+        }
+    },
+    "performanceValueConstraintNeedsDescriptorRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "performanceValueConstraintNeedsDescriptor",
+            "message": "A performance value constraint needs a performanceValueDescriptor.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "performanceValueConstraintNeedsDescriptorCriteria"
+            }
+        }
+    },
+    "performanceValueConstraintNeedsDescriptorCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!performanceValueConstraint || performanceValueDescriptor.defined()"
+        }
+    },
+    "performanceValueOrderRuleNeedsDescriptorRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "performanceValueOrderRuleNeedsDescriptor",
+            "message": "A performance value order rule needs a performanceValueDescriptor.",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "performanceValueOrderRuleNeedsDescriptorCriteria"
+            }
+        }
+    },
+    "performanceValueOrderRuleNeedsDescriptorCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!performanceValueOrderRule || performanceValueDescriptor.defined()"
         }
     }
 }

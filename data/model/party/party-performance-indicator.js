@@ -17,8 +17,8 @@ const { DataObject } = require("../data-object");
 exports.PartyPerformanceIndicator = class PartyPerformanceIndicator extends DataObject {
     static {
         Montage.defineProperties(this.prototype, {
-            /** @type {Party} */
-            party: { value: undefined },
+            /** @type {Party} the party for which the indicator is key, like a measurement's subject */
+            subject: { value: undefined },
             /** @type {PerformanceIndicator} */
             performanceIndicator: { value: undefined },
             /** @type {number} fractional index */

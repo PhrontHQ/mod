@@ -6,7 +6,7 @@
             "description": "A performance indicator that a party treats as key: its place on the party's board (order, visibility), and the party's own performance target, success criteria and warning criteria, overriding the indicator's. Replaces OrganizationKeyPerformanceIndicator (proposal 5) and PillarKpiAssociation. A party lists an indicator at most once.",
             "propertyDescriptors": [
                 {
-                    "@": "party"
+                    "@": "subject"
                 },
                 {
                     "@": "performanceIndicator"
@@ -65,10 +65,10 @@
     "CriteriaDescriptor": {
         "object": "core/criteria.mjson"
     },
-    "party": {
+    "subject": {
         "prototype": "core/meta/property-descriptor",
         "values": {
-            "name": "party",
+            "name": "subject",
             "valueType": "object",
             "cardinality": 1,
             "mandatory": true,
@@ -76,7 +76,7 @@
                 "@": "PartyDescriptor"
             },
             "inversePropertyName": "keyPerformanceIndicators",
-            "description": "The party for which the indicator is key: a control center, a pillar, a team..."
+            "description": "The party for which the indicator is key: a control center, a pillar, a team... Named like a measurement's subject, so a measurement and its PartyPerformanceIndicator share the same subject."
         }
     },
     "performanceIndicator": {
