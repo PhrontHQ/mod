@@ -12,7 +12,14 @@ const { Organization } = require("./organization");
  *
  * Validation, as ExpressionValidationRules in the .mjson:
  * - governedOrganizationRequired: instances govern exactly one organization;
- * - parentGovernsAncestor: branch coherence (below).
+ * - parentGovernsAncestor: branch coherence (below);
+ * - parentLevelAbove: the parent's level is above this one's, any distance
+ *   (below).
+ *
+ * Levels: level prototypes (e.g. Team, Zone, Department, Plant, Business
+ * Control Centers, bottom up) are ordered by their own `parent` links: a level
+ * prototype's parent is the level above. An instance's level is the closest
+ * prototype in its type chain that is part of such a chain.
  *
  * @class OrganizationGoverningStructure
  * @extends Organization
@@ -49,6 +56,41 @@ class OrganizationGoverningStructure extends Organization {
         while (ancestor) {
             if (ancestor === parent.governedOrganization) return true;
             ancestor = ancestor.parent;
+        }
+        return false;
+    }
+
+    /**
+     * The closest prototype in this structure's type chain that is a level:
+     * it has a parent level, or is the parent of one. Undefined when its
+     * prototypes aren't ordered into levels.
+     * @type {OrganizationGoverningStructure|undefined}
+     */
+    get level() {
+        const seen = new Set();
+        for (let type = this.type; type && !seen.has(type); type = type.type) {
+            if (type.parent || (type.suborganizations && type.suborganizations.length)) return type;
+            seen.add(type);
+        }
+        return undefined;
+    }
+
+    /**
+     * The parent's level is above this structure's level, at any distance,
+     * so a level can be skipped. True when there's nothing to check (no
+     * parent, or levels unknown on either side).
+     * @type {boolean}
+     */
+    get isParentLevelAbove() {
+        const parent = this.parent;
+        if (!(parent instanceof OrganizationGoverningStructure)) return true;
+        const level = this.level;
+        const parentLevel = parent.level;
+        if (!level || !parentLevel) return true;
+        const seen = new Set();
+        for (let above = level.parent; above && !seen.has(above); above = above.parent) {
+            if (above === parentLevel) return true;
+            seen.add(above);
         }
         return false;
     }

@@ -3,7 +3,7 @@
         "prototype": "core/meta/module-object-descriptor",
         "values": {
             "name": "OrganizationGoverningStructure",
-            "description": "A governance structure of an organization: a body of people, in roles with authority scopes, that governs one organization node. 'Control Center' and 'Board of Directors' are prototype instances; Team/Zone/Plant/Business Control Centers are level prototypes. Its own parent/child tree runs parallel to the governed nodes' tree.",
+            "description": "A governance structure of an organization: a body of people, in roles with authority scopes, that governs one organization node. 'Control Center' and 'Board of Directors' are prototype instances; Team/Zone/Department/Plant/Business Control Centers are level prototypes, ordered by their own parent links (a level prototype's parent is the level above). Its own parent/child tree runs parallel to the governed nodes' tree.",
             "propertyDescriptors": [
                 {
                     "@": "governedOrganization"
@@ -15,6 +15,9 @@
                 },
                 {
                     "@": "governedOrganizationRequiredRule"
+                },
+                {
+                    "@": "parentLevelAboveRule"
                 }
             ],
             "objectDescriptorModule": {
@@ -89,6 +92,26 @@
         "prototype": "core/criteria",
         "values": {
             "expression": "!parent || !governedOrganization || isParentGoverningAncestor"
+        }
+    },
+    "parentLevelAboveRule": {
+        "prototype": "core/meta/expression-validation-rule",
+        "values": {
+            "name": "parentLevelAbove",
+            "message": "The parent governing structure must be of a level above this one's (levels can be skipped, e.g. a Team Control Center under a Department Control Center).",
+            "owner": {
+                "@": "root"
+            },
+            "severity": {"=": "Severity.Error"},
+            "criteria": {
+                "@": "parentLevelAboveCriteria"
+            }
+        }
+    },
+    "parentLevelAboveCriteria": {
+        "prototype": "core/criteria",
+        "values": {
+            "expression": "!parent || !type || isParentLevelAbove"
         }
     }
 }
