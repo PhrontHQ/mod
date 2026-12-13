@@ -1,0 +1,11 @@
+{
+    "root": {
+        "prototype": "data/model/party/role",
+        "values": {
+            "uniqueId": "01a26cd7-44d0-7ac7-8b31-168b1916f113",
+            "identifier": "tester",
+            "name": "Tester",
+            "description": "Verifies the work does what it should."
+        }
+    }
+}
