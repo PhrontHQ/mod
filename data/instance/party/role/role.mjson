@@ -1,0 +1,61 @@
+{
+    "root": {
+        "value": [
+           {"@": "ParentRole"},
+           {"@": "TeacherRole"},
+           {"@": "MentorRole"},
+           {"@": "RoleModel"},
+           {"@": "AssigneeRole"},
+           {"@": "ResponsiblePartyRole"},
+           {"@": "ReviewerRole"},
+           {"@": "TesterRole"},
+           {"@": "OwnerRole"},
+           {"@": "AdminRole"},
+           {"@": "DelegateRole"}
+        ]
+    },
+
+    "ParentRole": {
+        "object": "data/instance/party/role.mod/parent.mjson"
+    },
+
+    "TeacherRole": {
+        "object": "data/instance/party/role.mod/teacher.mjson"
+    },
+
+    "MentorRole": {
+        "object": "data/instance/party/role.mod/mentor.mjson"
+    },
+
+    "RoleModel": {
+        "object": "data/instance/party/role.mod/role-model.mjson"
+    },
+
+    "AssigneeRole": {
+        "object": "data/instance/party/role.mod/assignee.mjson"
+    },
+
+    "ResponsiblePartyRole": {
+        "object": "data/instance/party/role.mod/responsible-party.mjson"
+    },
+
+    "ReviewerRole": {
+        "object": "data/instance/party/role.mod/reviewer.mjson"
+    },
+
+    "TesterRole": {
+        "object": "data/instance/party/role.mod/tester.mjson"
+    },
+
+    "OwnerRole": {
+        "object": "data/instance/party/role.mod/owner.mjson"
+    },
+
+    "AdminRole": {
+        "object": "data/instance/party/role.mod/admin.mjson"
+    },
+
+    "DelegateRole": {
+        "object": "data/instance/party/role.mod/delegate.mjson"
+    }
+}

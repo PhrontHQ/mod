@@ -1,0 +1,11 @@
+{
+    "root": {
+        "prototype": "data/model/party/role",
+        "values": {
+            "uniqueId": "01a26cd7-44ce-79e9-94eb-b4dafb6e627b",
+            "identifier": "responsibleParty",
+            "name": "Responsible Party",
+            "description": "Answers for the outcome, e.g. a department; doesn't necessarily do the work."
+        }
+    }
+}

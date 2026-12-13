@@ -1,0 +1,11 @@
+{
+    "root": {
+        "prototype": "data/model/party/role",
+        "values": {
+            "uniqueId": "01a26cd7-44d2-71c9-be1b-b9d55643cc52",
+            "identifier": "admin",
+            "name": "Admin",
+            "description": "Administers the object: manages its settings, members and access."
+        }
+    }
+}

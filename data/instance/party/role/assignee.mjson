@@ -1,0 +1,11 @@
+{
+    "root": {
+        "prototype": "data/model/party/role",
+        "values": {
+            "uniqueId": "01a26cd7-44cd-7a11-ae31-ae3c4ebbfcae",
+            "identifier": "assignee",
+            "name": "Assignee",
+            "description": "Does the work now: a person, or a governing structure when escalated. One at a time."
+        }
+    }
+}

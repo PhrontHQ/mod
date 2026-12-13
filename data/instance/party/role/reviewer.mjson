@@ -1,0 +1,11 @@
+{
+    "root": {
+        "prototype": "data/model/party/role",
+        "values": {
+            "uniqueId": "01a26cd7-44cf-7e60-b04e-a18ea3e82a19",
+            "identifier": "reviewer",
+            "name": "Reviewer",
+            "description": "Reviews the work before it's accepted."
+        }
+    }
+}

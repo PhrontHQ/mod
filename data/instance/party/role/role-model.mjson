@@ -2,7 +2,8 @@
     "root": {
         "prototype": "data/model/party/role",
         "values": {
-            "identifier": "019a2465-ea40-7b12-a7dc-e4610d2440d1",
+            "uniqueId": "019a2465-ea40-7b12-a7dc-e4610d2440d1",
+            "identifier": "roleModel",
             "name": "Role Model"
         }
     }

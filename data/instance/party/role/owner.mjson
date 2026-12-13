@@ -1,0 +1,11 @@
+{
+    "root": {
+        "prototype": "data/model/party/role",
+        "values": {
+            "uniqueId": "01a26cd7-44d1-7ca0-bdbb-1633e54826dc",
+            "identifier": "owner",
+            "name": "Owner",
+            "description": "Owns the object: has the final say over it and answers for it."
+        }
+    }
+}

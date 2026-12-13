@@ -1,0 +1,11 @@
+{
+    "root": {
+        "prototype": "data/model/party/role",
+        "values": {
+            "uniqueId": "01a26cd7-44d3-7a70-b45b-7bc05a15d139",
+            "identifier": "delegate",
+            "name": "Delegate",
+            "description": "Acts on behalf of another role holder, within what they delegated."
+        }
+    }
+}
