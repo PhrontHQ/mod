@@ -124,6 +124,18 @@ if (typeof window !== "undefined") {
         },
 
         /**
+         * The element being dragged. Defaults to the draggable component's
+         * element. A dragstart listener can set it to a descendant element
+         * (e.g. a single iteration of a repetition) so that only that
+         * element is used for the dragged image and hidden during a move.
+         *
+         * @property {Element}
+         */
+        draggedElement: {
+            value: null
+        },
+
+        /**
          * Shortcut to this.data.set('application/object',anObject)
          *
          * Used to move/copy by reference an application object from
@@ -343,10 +355,28 @@ if (typeof window !== "undefined") {
             value: null
         },
 
+        /**
+         * Horizontal position of the pointer, in viewport coordinates.
+         * @property {number}
+         */
+        clientX: {
+            value: 0
+        },
+
+        /**
+         * Vertical position of the pointer, in viewport coordinates.
+         * @property {number}
+         */
+        clientY: {
+            value: 0
+        },
+
         constructor: {
             value: function (type, eventInit) {
                 this.dataTransfer = new DataTransfer();
-                this._event = new CustomEvent(type, eventInit);
+                // Cancelable so that calling preventDefault() on a dragstart
+                // event aborts the dragging operation.
+                this._event = new CustomEvent(type, eventInit || { cancelable: true });
                 this.type = type;
             }
         }

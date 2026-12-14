@@ -1027,5 +1027,146 @@ TestPageLoader.queueTest("repetition/repetition", function (testPage) {
                 expect(repetition.element.querySelectorAll("tr").length).toBe(2);
             });
         });
+
+        describe("draggable repetition", function () {
+            var repetition;
+
+            function dragEvent(clientX, clientY) {
+                return {
+                    target: repetition,
+                    clientX: clientX,
+                    clientY: clientY,
+                    dataTransfer: {dropTargetCandidates: new Set()},
+                    preventDefault: jasmine.createSpy("preventDefault")
+                };
+            }
+
+            function itemRect(index) {
+                return repetition.element.querySelectorAll("li")[index].getBoundingClientRect();
+            }
+
+            function dragAndDrop(fromIndex, toIndex, fraction) {
+                var from = itemRect(fromIndex),
+                    to = itemRect(toIndex),
+                    startEvent = dragEvent(from.left + 5, from.top + from.height / 2);
+
+                repetition.handleDragstart(startEvent);
+                repetition.handleDrop(dragEvent(to.left + 5, to.top + to.height * fraction));
+                repetition.handleDragend(dragEvent(0, 0));
+
+                return startEvent;
+            }
+
+            beforeEach(function () {
+                repetition = querySelector(".draggableRepetition").component;
+                repetition.content.splice(0, Infinity, "a", "b", "c", "d");
+                repetition.element.scrollIntoView();
+            });
+
+            it("should register as draggable and droppable", function () {
+                expect(repetition.dragManager._draggables.indexOf(repetition)).not.toBe(-1);
+                expect(repetition.dragManager._droppables.indexOf(repetition)).not.toBe(-1);
+            });
+
+            it("should start a move operation for the iteration under the pointer", function () {
+                var rect = itemRect(1),
+                    event = dragEvent(rect.left + 5, rect.top + rect.height / 2);
+
+                repetition.handleDragstart(event);
+
+                expect(event.preventDefault).not.toHaveBeenCalled();
+                expect(event.dataTransfer.dragEffect).toBe("move");
+                expect(event.dataTransfer.draggedElement).toBe(repetition.element.querySelectorAll("li")[1]);
+                expect(event.dataTransfer.draggedObject).toBe("b");
+                expect(event.dataTransfer.dropTargetCandidates.has(repetition)).toBe(true);
+                repetition.handleDragend(dragEvent(0, 0));
+            });
+
+            it("should cancel the drag when not over an iteration", function () {
+                var rect = repetition.element.getBoundingClientRect(),
+                    event = dragEvent(rect.left + 2, rect.top + 2);
+
+                repetition.handleDragstart(event);
+
+                expect(event.preventDefault).toHaveBeenCalled();
+            });
+
+            it("should insert before the hovered iteration when dropped in its upper half", function () {
+                dragAndDrop(3, 1, 0.25);
+                expect(repetition.content.slice()).toEqual(["a", "d", "b", "c"]);
+            });
+
+            it("should insert after the hovered iteration when dropped in its lower half", function () {
+                dragAndDrop(0, 2, 0.75);
+                expect(repetition.content.slice()).toEqual(["b", "c", "a", "d"]);
+            });
+
+            it("should not change the content when dropped back in place", function () {
+                dragAndDrop(1, 2, 0.25);
+                expect(repetition.content.slice()).toEqual(["a", "b", "c", "d"]);
+            });
+
+            describe("drop indicator", function () {
+                var thickness;
+
+                function dragOver(fromIndex, toIndex, fraction) {
+                    var from = itemRect(fromIndex),
+                        to = itemRect(toIndex);
+
+                    repetition.handleDragstart(dragEvent(from.left + 5, from.top + from.height / 2));
+                    repetition.handleDragover(dragEvent(to.left + 5, to.top + to.height * fraction));
+                    repetition._drawDropIndicator();
+
+                    return repetition._dropIndicatorElement;
+                }
+
+                beforeEach(function () {
+                    thickness = repetition.dropIndicatorThickness;
+                });
+
+                afterEach(function () {
+                    repetition.handleDragend(dragEvent(0, 0));
+                    repetition._drawDropIndicator();
+                });
+
+                it("should show a line between the hovered iteration and the previous one when over its upper half", function () {
+                    var element = dragOver(0, 2, 0.25),
+                        between = (itemRect(1).bottom + itemRect(2).top) / 2,
+                        rect = element.getBoundingClientRect();
+
+                    expect(element.parentNode).toBe(repetition.element.ownerDocument.body);
+                    expect(element.classList.contains("mod-Repetition-dropIndicator")).toBe(true);
+                    expect(rect.top).toBeCloseTo(between - thickness / 2, 0);
+                    expect(rect.height).toBeCloseTo(thickness, 0);
+                    expect(rect.left).toBeCloseTo(itemRect(2).left, 0);
+                    expect(rect.width).toBeCloseTo(itemRect(2).width, 0);
+                });
+
+                it("should show a line after the hovered iteration when over its lower half", function () {
+                    var element = dragOver(0, 3, 0.75),
+                        rect = element.getBoundingClientRect();
+
+                    expect(rect.top).toBeCloseTo(itemRect(3).bottom - thickness / 2, 0);
+                });
+
+                it("should hide the line when the drag leaves the repetition", function () {
+                    var element = dragOver(0, 2, 0.25);
+
+                    repetition.handleDragleave(dragEvent(0, 0));
+                    repetition._drawDropIndicator();
+
+                    expect(element.parentNode).toBe(null);
+                });
+
+                it("should hide the line when the drag ends", function () {
+                    var element = dragOver(0, 2, 0.25);
+
+                    repetition.handleDragend(dragEvent(0, 0));
+                    repetition._drawDropIndicator();
+
+                    expect(element.parentNode).toBe(null);
+                });
+            });
+        });
     });
 });

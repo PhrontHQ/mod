@@ -30,6 +30,26 @@
             "valueType": "boolean"
         }
     },
+    "objectDescriptor_repetition_isDraggable": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "isDraggable",
+            "objectDescriptor": {
+                "@": "root"
+            },
+            "valueType": "boolean"
+        }
+    },
+    "objectDescriptor_repetition_dropIndicatorThickness": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "dropIndicatorThickness",
+            "objectDescriptor": {
+                "@": "root"
+            },
+            "valueType": "number"
+        }
+    },
     "objectDescriptor_repetition_selection": {
         "prototype": "core/meta/property-descriptor",
         "values": {
@@ -82,6 +102,12 @@
                     "@": "objectDescriptor_repetition_isSelectionEnabled"
                 },
                 {
+                    "@": "objectDescriptor_repetition_isDraggable"
+                },
+                {
+                    "@": "objectDescriptor_repetition_dropIndicatorThickness"
+                },
+                {
                     "@": "objectDescriptor_repetition_selection"
                 },
                 {
@@ -101,6 +127,12 @@
                     },
                     {
                         "@": "objectDescriptor_repetition_isSelectionEnabled"
+                    },
+                    {
+                        "@": "objectDescriptor_repetition_isDraggable"
+                    },
+                    {
+                        "@": "objectDescriptor_repetition_dropIndicatorThickness"
                     },
                     {
                         "@": "objectDescriptor_repetition_selection"
