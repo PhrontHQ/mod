@@ -340,6 +340,9 @@ var DragManager = exports.DragManager = Montage.specialize({
         value: function (type, draggingOperationContext) {
             var dragEvent = new DragEvent(type);
 
+            dragEvent.clientX = draggingOperationContext.positionX;
+            dragEvent.clientY = draggingOperationContext.positionY;
+
             if (!draggingOperationContext.dataTransfer) {
                 draggingOperationContext.dataTransfer = dragEvent.dataTransfer;
             } else {
@@ -840,14 +843,29 @@ var DragManager = exports.DragManager = Montage.specialize({
 
                 var dragStartEvent = this._dispatchDragStart();
 
+                if (dragStartEvent.getPreventDefault()) {
+                    // The draggable refused to start a dragging operation.
+                    this._draggingOperationContext.dropTargetCandidates.forEach(
+                        function (droppable) {
+                            droppable.classList.remove('valid-drop-target');
+                        }
+                    );
+                    this._draggingOperationContext = null;
+                    this._translateComposer._cancel();
+                    return;
+                }
+
                 this._draggingOperationContext.dataTransfer = dragStartEvent.dataTransfer;
                 this._draggingOperationContext.dragEffect = dragStartEvent.dataTransfer.dragEffect;
                 this._draggingOperationContext.showPlaceholder = (
                     dragStartEvent.dataTransfer.showPlaceholder
                 );
+                draggingOperationContext.draggedElement = (
+                    dragStartEvent.dataTransfer.draggedElement || draggable.element
+                );
 
                 if (!(draggedImage = dragStartEvent.dataTransfer.getDragImage())) {
-                    draggedImage = draggable.element.cloneNode(true);
+                    draggedImage = draggingOperationContext.draggedElement.cloneNode(true);
                 }
 
                 draggingOperationContext.draggedImage = this._sanitizeDraggedImage(
@@ -911,7 +929,7 @@ var DragManager = exports.DragManager = Montage.specialize({
                     draggingOperationContext.draggable
                 ) {
                     this._draggedImageBoundingRect = (
-                        draggingOperationContext.draggable.element.getBoundingClientRect()
+                        draggingOperationContext.draggedElement.getBoundingClientRect()
                     );
 
                     if (draggable.draggableContainer) {
@@ -1152,7 +1170,7 @@ var DragManager = exports.DragManager = Montage.specialize({
                 draggedImage.style.left = left;
 
                 if (draggingOperationContext.dragEffect === "move") {
-                    var draggableElement = draggingOperationContext.draggable.element;
+                    var draggableElement = draggingOperationContext.draggedElement;
                     this._oldDraggableDisplayStyle = draggableElement.style.display;
                     draggableElement.style.display = 'none';
 
@@ -1191,7 +1209,7 @@ var DragManager = exports.DragManager = Montage.specialize({
                 this._shouldRemovePlaceholder = false;
 
                 if (draggingOperationContext && draggingOperationContext.draggable) {
-                    var draggableElement = draggingOperationContext.draggable.element;
+                    var draggableElement = draggingOperationContext.draggedElement;
                     draggableElement.style.display = this._oldDraggableDisplayStyle;
 
                     if (draggingOperationContext.showPlaceholder) {
