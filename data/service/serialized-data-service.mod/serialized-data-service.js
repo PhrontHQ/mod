@@ -31,8 +31,49 @@ exports.SerializedDataService = class SerializedDataService extends RawDataServi
             defaultFetchDataTimeout: { value: undefined },
             _fetchDataTimeout: { value: undefined },
             _discoveredInstancesByType: { value: undefined },
+            _instanceRegistrations: { value: undefined },
             
         });
+    }
+
+    /* Backward compatibility */
+    get instances() {
+        return this.instanceRegistrations;
+    }
+    set instances(value) {
+        this.instanceRegistrations = value;
+    }
+
+    _createInstanceRegistrations() {
+        this._instanceRegistrations = [];
+
+        this._instanceRegistrations.addRangeChangeListener(this, "InstanceRegistrations");
+
+        return this._instanceRegistrations;
+    }
+
+    get instanceRegistrations() {
+        return this._instanceRegistrations || (this._createInstanceRegistrations());
+    }
+    set instanceRegistrations(value) {
+        if(value !== this._instanceRegistrations) {
+            this.instanceRegistrations.push(...value);
+        }
+    }
+
+    handleInstanceRegistrationsRangeChange(plus, minus, index) {
+        for(let item of plus) {
+            if (!item.type || !item.moduleId) {
+                console.warn("type and moduleId are required to register data in SerializedDataService");
+                return;
+            }
+
+            if (!this.handlesType(item.type)) {
+                console.warn(`type ${item.type.name} is not handled by this SerializedDataService`);
+            }
+
+            this.registerTypeForInstancesLocation(item.type, item.moduleId);
+        }
     }
 
 
@@ -331,7 +372,7 @@ exports.SerializedDataService = class SerializedDataService extends RawDataServi
                         primaryKey;
 
                     for(let countI = value.length, i=0; (i < countI); i++) {
-                        primaryKey = value[i].dataIdentifier.primaryKey;
+                        primaryKey = value[i].uniqueId || value[i].dataIdentifier.primaryKey;
                         rawDataValues.push(primaryKey);
                     }
 
@@ -820,20 +861,38 @@ exports.SerializedDataService = class SerializedDataService extends RawDataServi
                         } 
                         let rawDataForObjectPromises = [];
 
-                        for(let countI = dataInstances.length, i = 0, iDataInstance; (i < countI); i++) {
-                            iDataInstance = dataInstances[i];
-                            if(iDataInstance.dataIdentifier && !iDataInstance.dataIdentifier.dataService) {
-                                iDataInstance.dataIdentifier.dataService = this;
+                        if(Array.isArray(dataInstances)) {
+                            for(let countI = dataInstances.length, i = 0, iDataInstance; (i < countI); i++) {
+                                iDataInstance = dataInstances[i];
+                                if(iDataInstance.dataIdentifier && !iDataInstance.dataIdentifier.dataService) {
+                                    iDataInstance.dataIdentifier.dataService = this;
+                                }
+
+                                if(!criteria || (criteria && predicateFunction(iDataInstance))) {
+                                    rawDataForObjectPromises.push(
+                                        this._rawDataForObject(iDataInstance, readOperation)
+                                        .then((iDataInstanceRawData) => {
+                                            return iDataInstanceRawData;
+                                        })
+                                    );
+                                }
+                            }
+                        } else {
+                            
+                            for(let keys = Object.keys(dataInstances), countI = keys.length, i = 0, iDataInstance; (i < countI); i++) {
+                                iDataInstance = dataInstances[keys[i]];
+
+                                if(!criteria || (criteria && predicateFunction(iDataInstance))) {
+                                    rawDataForObjectPromises.push(
+                                        this._rawDataForObject(iDataInstance, readOperation)
+                                        .then((iDataInstanceRawData) => {
+                                            return iDataInstanceRawData;
+                                        })
+                                    );
+                                }
+
                             }
 
-                            if(!criteria || (criteria && predicateFunction(iDataInstance))) {
-                                rawDataForObjectPromises.push(
-                                    this._rawDataForObject(iDataInstance, readOperation)
-                                    .then((iDataInstanceRawData) => {
-                                        return iDataInstanceRawData;
-                                    })
-                                );
-                            }
                         }
 
                         if(rawDataForObjectPromises.length) {
@@ -1010,27 +1069,11 @@ exports.SerializedDataService = class SerializedDataService extends RawDataServi
                     let value = deserializer.getProperty("instances");
 
                     if (value) {
-                        this._mapDataModuleIds(value);
+                        this.instanceRegistrations = value;
                     }
                 },
             },
 
-            _mapDataModuleIds: {
-                value: function (instances) {
-                    instances.forEach((item) => {
-                        if (!item.type || !item.moduleId) {
-                            console.warn("type and moduleId are required to register data in SerializedDataService");
-                            return;
-                        }
-
-                        if (!this.handlesType(item.type)) {
-                            console.warn(`type ${item.type.name} is not handled by this SerializedDataService`);
-                        }
-
-                        this.registerTypeForInstancesLocation(item.type, item.moduleId);
-                    });
-                },
-            },
         });
     }
 };
