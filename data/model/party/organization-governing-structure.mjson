@@ -3,10 +3,10 @@
         "prototype": "core/meta/module-object-descriptor",
         "values": {
             "name": "OrganizationGoverningStructure",
-            "description": "A governance structure of an organization: a body of people, in roles with authority scopes, that governs one organization node. 'Control Center' and 'Board of Directors' are prototype instances; Team/Zone/Department/Plant/Business Control Centers are level prototypes, ordered by their own parent links (a level prototype's parent is the level above). Its own parent/child tree runs parallel to the governed nodes' tree.",
+            "description": "A governance structure of an organization: a body of people, in roles with authority scopes, that governs one or more organization nodes. Most govern one (a Team Control Center governs its team); some govern several, e.g. a Maintenance Control Center governing its maintenance organization and the departments whose assets it maintains. Several structures can govern the same node, each for its own aspect (a Department Control Center and a Maintenance Control Center both govern Trim). 'Control Center' and 'Board of Directors' are prototype instances; Team/Zone/Department/Plant/Business Control Centers are level prototypes, ordered by their own parent links (a level prototype's parent is the level above). Its own parent/child tree runs parallel to the governed nodes' tree.",
             "propertyDescriptors": [
                 {
-                    "@": "governedOrganization"
+                    "@": "governedOrganizations"
                 }
             ],
             "validationRules": [
@@ -14,7 +14,7 @@
                     "@": "parentGovernsAncestorRule"
                 },
                 {
-                    "@": "governedOrganizationRequiredRule"
+                    "@": "governedOrganizationsRequiredRule"
                 },
                 {
                     "@": "parentLevelAboveRule"
@@ -41,48 +41,53 @@
     "OrganizationDescriptor": {
         "object": "./organization.mjson"
     },
-    "governedOrganization": {
+    "governedOrganizations": {
         "prototype": "core/meta/property-descriptor",
         "values": {
-            "name": "governedOrganization",
-            "valueType": "object",
-            "cardinality": 1,
+            "name": "governedOrganizations",
+            "valueType": "array",
+            "cardinality": -1,
             "valueDescriptor": {
                 "@": "OrganizationDescriptor"
             },
-            "inversePropertyName": "governingStructure",
-            "description": "The organization node this structure governs. Exactly one on instances; unset on prototypes."
+            "inversePropertyName": "governingStructures",
+            "isSearchable": true,
+            "description": "The organization nodes this structure governs. At least one on instances, usually exactly one; several when one body governs an aspect of several nodes, e.g. Final MCC governing Final Maintenance, Trim and Chassis. Empty on prototypes. Inverse of Organization.governingStructures."
         }
     },
-    "governedOrganizationRequiredRule": {
+    "governedOrganizationsRequiredRule": {
         "prototype": "core/meta/expression-validation-rule",
         "values": {
-            "name": "governedOrganizationRequired",
-            "message": "A governing structure must govern exactly one organization.",
+            "name": "governedOrganizationsRequired",
+            "message": "A governing structure must govern at least one organization.",
             "owner": {
                 "@": "root"
             },
-            "severity": {"=": "Severity.Error"},
+            "severity": {
+                "=": "Severity.Error"
+            },
             "criteria": {
-                "@": "governedOrganizationRequiredCriteria"
+                "@": "governedOrganizationsRequiredCriteria"
             }
         }
     },
-    "governedOrganizationRequiredCriteria": {
+    "governedOrganizationsRequiredCriteria": {
         "prototype": "core/criteria",
         "values": {
-            "expression": "isType || governedOrganization.defined()"
+            "expression": "isType || governedOrganizations.length > 0"
         }
     },
     "parentGovernsAncestorRule": {
         "prototype": "core/meta/expression-validation-rule",
         "values": {
             "name": "parentGovernsAncestor",
-            "message": "The parent governing structure must govern an ancestor of the organization this one governs.",
+            "message": "The parent governing structure must govern an ancestor of each organization this one governs.",
             "owner": {
                 "@": "root"
             },
-            "severity": {"=": "Severity.Error"},
+            "severity": {
+                "=": "Severity.Error"
+            },
             "criteria": {
                 "@": "parentGovernsAncestorCriteria"
             }
@@ -91,7 +96,7 @@
     "parentGovernsAncestorCriteria": {
         "prototype": "core/criteria",
         "values": {
-            "expression": "!parent || !governedOrganization || isParentGoverningAncestor"
+            "expression": "!parent || !governedOrganizations.length || isParentGoverningAncestor"
         }
     },
     "parentLevelAboveRule": {
@@ -102,7 +107,9 @@
             "owner": {
                 "@": "root"
             },
-            "severity": {"=": "Severity.Error"},
+            "severity": {
+                "=": "Severity.Error"
+            },
             "criteria": {
                 "@": "parentLevelAboveCriteria"
             }
