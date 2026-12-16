@@ -14,7 +14,7 @@
                 {"@": "applications"},
                 {"@": "identityProviders"},
                 {"@": "ownedIdentityProviders"},
-                {"@": "governingStructure"}
+                {"@": "governingStructures"}
             ],
             "objectDescriptorModule": {
                 "%": "./organization.mjson"
@@ -159,17 +159,18 @@
     "OrganizationGoverningStructureDescriptor": {
         "object": "./organization-governing-structure.mjson"
     },
-    "governingStructure": {
+    "governingStructures": {
         "prototype": "core/meta/property-descriptor",
         "values": {
-            "name": "governingStructure",
-            "valueType": "object",
-            "cardinality": 1,
+            "name": "governingStructures",
+            "valueType": "array",
+            "cardinality": -1,
             "valueDescriptor": {
                 "@": "OrganizationGoverningStructureDescriptor"
             },
-            "inversePropertyName": "governedOrganization",
-            "description": "The governance body of this organization node, e.g. its Plant Control Center. 0..1: ungoverned nodes are allowed."
+            "inversePropertyName": "governedOrganizations",
+            "isSearchable": true,
+            "description": "The governance bodies governing this organization node, each for its own aspect, e.g. Trim's Department Control Center and Final Maintenance Control Center. Usually one; empty for ungoverned nodes. Inverse of OrganizationGoverningStructure.governedOrganizations."
         }
     }
 

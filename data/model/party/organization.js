@@ -51,7 +51,7 @@ exports.Organization = Party.specialize(/** @lends Organization.prototype */ {
      * The governance body of this node (0..1).
      * @type {OrganizationGoverningStructure}
      */
-    governingStructure: {
+    governingStructures: {
         value: undefined
     },
 
