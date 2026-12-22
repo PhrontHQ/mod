@@ -7,6 +7,9 @@
                 {"@": "identity"},
                 {"@": "accessToken"},
                 {"@": "tokenType"},
+
+                {"@": "issuerOrganization"},
+                {"@": "issuerUrl"},
                 {"@": "issueDate"},
                 {"@": "expirationDate"},
                 {"@": "validityDuration"},
@@ -62,6 +65,29 @@
             "defaultValue": "bearer",
             "description": "Indicates the token type value. The only type that AD FS supports is Bearer"
        }
+    },
+
+    "OrganizationDescriptor": {
+        "object": "../party/organization.mjson"
+    },
+
+    "issuerOrganization": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "issuerOrganization",
+            "cardinality": 1,
+            "valueType": "object",
+            "valueDescriptor": {"@": "OrganizationDescriptor"},
+            "description": "The organization issuing the token"
+       }
+    },
+
+    "issuerUrl": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "issuerUrl",
+            "valueType": "URL"
+        }
     },
 
     "DateDescriptor": {

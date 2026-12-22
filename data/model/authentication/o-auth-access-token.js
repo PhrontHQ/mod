@@ -28,6 +28,12 @@ exports.OAuthAccessToken = class OAuthAccessToken extends DataObject /** @lends 
             tokenType: {
                 value: undefined
             },
+            issuerOrganization: {
+                value: undefined
+            },
+            issuerUrl: {
+                value: undefined
+            },
             _issueDate: {
                 value: undefined
             },
