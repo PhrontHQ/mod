@@ -17,6 +17,9 @@ exports.IdentityProvider = class IdentityProvider extends Intangible {
             tenantOrganizations: {
                 value: undefined,
             },
+            issuerBaseUrl: {
+                value: undefined,
+            },
         });
     }
 };
