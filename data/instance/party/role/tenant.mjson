@@ -1,0 +1,11 @@
+{
+    "root": {
+        "prototype": "data/model/party/role",
+        "values": {
+            "uniqueId": "01a29cef-9bda-7c63-b8ac-adaf38370898",
+            "identifier": "tenant",
+            "name": "Tenant",
+            "description": "An organization using the services of another, like in realk estate or cloud services, like identiy providers for example"
+        }
+    }
+}

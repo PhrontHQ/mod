@@ -57,6 +57,15 @@ const Identity = exports.Identity = class Identity extends DataObject /** @lends
             },
 
             /**
+             * TODO: document me
+             *
+             * @type {Object}
+             */
+            tenant: {
+                value: undefined
+            },
+
+            /**
              * The applicationCredentials is typically a secret known only to the application
              * and the authorization server. It must be sufficiently random to not be guessable,
              * which means you should avoid using common UUID libraries which often take into account

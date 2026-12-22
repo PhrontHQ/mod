@@ -11,7 +11,8 @@
            {"@": "TesterRole"},
            {"@": "OwnerRole"},
            {"@": "AdminRole"},
-           {"@": "DelegateRole"}
+           {"@": "DelegateRole"},
+           {"@": "TenantRole"}
         ]
     },
 
@@ -57,5 +58,10 @@
 
     "DelegateRole": {
         "object": "./delegate.mjson"
+    },
+
+    "TenantRole": {
+        "object": "./tenant.mjson"
     }
+
 }

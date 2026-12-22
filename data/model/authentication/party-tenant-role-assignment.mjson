@@ -1,0 +1,31 @@
+{
+    "root": {
+        "prototype": "core/meta/module-object-descriptor",
+        "values": {
+            "name": "PartyTenantRoleAssignment",
+            "propertyDescriptors": [
+                {"@": "tenantUniqueId"}
+            ],
+            "objectDescriptorModule": {
+                "%": "./party-tenant-role-assignment.mjson"
+            },
+            "exportName": "PartyTenantRoleAssignment",
+            "module": {
+                "%": "./party-tenant-role-assignment"
+            },
+            "parent": {"@": "PartyRoleAssignmentDescriptor"}
+        }
+    },
+    "PartyRoleAssignmentDescriptor": {
+        "object": "./party-role-assignment.mjson"
+    },
+    "tenantUniqueId": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "tenantUniqueId",
+            "cardinality": 1,
+            "valueType": "string",
+            "description": "The unique identifier assigned to this tenant by the party providing the service (e.g., Entra ID tid)"
+        }
+    }
+}

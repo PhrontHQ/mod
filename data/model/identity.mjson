@@ -5,6 +5,7 @@
             "name": "Identity",
             "propertyDescriptors": [
                 {"@": "provider"},
+                {"@": "tenant"},
                 {"@": "ownerOrganization"},
                 {"@": "applicationIdentifier"},
                 {"@": "applicationCredentials"},
@@ -34,12 +35,25 @@
     "provider": {
         "prototype": "../../core/meta/property-descriptor",
         "values": {
-            "name": "scope",
+            "name": "provider",
             "cardinality": -1,
             "valueType": "object",
             "valueDescriptor": {"@": "IdentityProviderDescriptor"},
             "inversePropertyName": "identities",
             "description": "The IdentityProvider that issued this identity"
+       }
+    },
+    "PartyTenantRoleAssignmentDescriptor": {
+        "object": "./authentication/party-tenant-role-assignment.mjson"
+    },
+    "tenant": {
+        "prototype": "../../core/meta/property-descriptor",
+        "values": {
+            "name": "tenant",
+            "cardinality": 1,
+            "valueType": "object",
+            "valueDescriptor": {"@": "PartyTenantRoleAssignmentDescriptor"},
+            "description": "The instance of PartyTenantRoleAssignmen that models the relationship between an organization using the services of ownerOrganization as its identity provider"
        }
     },
     "OrganizationDescriptor": {
