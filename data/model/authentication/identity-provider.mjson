@@ -6,7 +6,8 @@
             "propertyDescriptors": [
                 {"@": "ownerOrganization"},
                 {"@": "tenantOrganizations"},
-                {"@": "identities"}
+                {"@": "identities"},
+                {"@": "issuerBaseUrl"}
             ],
             "objectDescriptorModule": {
                 "%": "./identity-provider.mjson"
@@ -59,6 +60,16 @@
             "valueDescriptor": {"@": "IdentityDescriptor"},
             "description": "Identitied provided by this identity provider"
         }
+    },
+    "issuerBaseUrl": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "baseUrl",
+            "cardinality": 1,
+            "valueType": "url",
+            "description": "The root base URL of the identity provider service (e.g., https://microsoftonline.com)"
+        }
     }
+
 
 }
