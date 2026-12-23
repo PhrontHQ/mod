@@ -1523,6 +1523,10 @@ exports.Repetition = class Repetition extends Component {
                 iterations[i].forEachElement(_draw_forEachIterationElement_callback, this);
             }
         }
+
+        if (this._dropIndicatorFrame || this._dropIndicatorElement) {
+            this._drawDropIndicator();
+        }
     }
 
     /**
@@ -1683,6 +1687,489 @@ exports.Repetition = class Repetition extends Component {
         }
     }
 
+    // Drag & Drop reordering
+    // ----------------------
+
+    /**
+     * Called when `isDraggable` changes to register the repetition as both a
+     * drag source and a drop destination for its own iterations.
+     * @private
+     */
+    _enableDragging() {
+        this.draggable = true;
+        this.droppable = true;
+        this.addEventListener("dragstart", this, false);
+        this.addEventListener("dragenter", this, false);
+        this.addEventListener("dragover", this, false);
+        this.addEventListener("dragleave", this, false);
+        this.addEventListener("drop", this, false);
+        this.addEventListener("dragend", this, false);
+
+        if (this.inDocument) {
+            this.registerDraggable();
+            this.registerDroppable();
+        }
+    }
+
+    /**
+     * @private
+     */
+    _disableDragging() {
+        if (this.inDocument) {
+            this.unregisterDraggable();
+            this.unregisterDroppable();
+        }
+
+        this.draggable = false;
+        this.droppable = false;
+        this.removeEventListener("dragstart", this, false);
+        this.removeEventListener("dragenter", this, false);
+        this.removeEventListener("dragover", this, false);
+        this.removeEventListener("dragleave", this, false);
+        this.removeEventListener("drop", this, false);
+        this.removeEventListener("dragend", this, false);
+        this._draggedIteration = null;
+        this._setDropIndicatorFrame(null);
+    }
+
+    /**
+     * Starts dragging the iteration under the pointer. The iteration's
+     * element is hidden while it is being dragged (move operation) and the
+     * repetition is the only valid drop target.
+     * @private
+     */
+    handleDragstart(event) {
+        if (event.target !== this) {
+            return;
+        }
+
+        var element = document.elementFromPoint(event.clientX, event.clientY),
+            iteration = element && this._findIterationContainingElement(element),
+            draggedElement = iteration && iteration.firstElement,
+            dataTransfer = event.dataTransfer;
+
+        if (!draggedElement) {
+            // Not over an iteration (e.g. padding of the repetition).
+            event.preventDefault();
+            return;
+        }
+
+        this._draggedIteration = iteration;
+
+        dataTransfer.effectAllowed = "move";
+        dataTransfer.dragEffect = "move";
+        dataTransfer.draggedElement = draggedElement;
+        dataTransfer.draggedObject = iteration.object;
+        dataTransfer.dropTargetCandidates.add(this);
+    }
+
+    /**
+     * Moves the dragged iteration's object in the content before or after the
+     * iteration under the pointer, depending on which half of that iteration
+     * (left/right when laid out horizontally, top/bottom when vertically) the
+     * pointer is in.
+     * @private
+     */
+    handleDrop(event) {
+        if (event.target !== this) {
+            return;
+        }
+
+        this._setDropIndicatorFrame(null);
+
+        var draggedIteration = this._draggedIteration,
+            dropPosition = draggedIteration && this._dropPositionAtPoint(event.clientX, event.clientY);
+
+        if (dropPosition) {
+            this._moveIterationContent(draggedIteration, dropPosition.iteration, dropPosition.insertAfter);
+        }
+    }
+
+    /**
+     * @private
+     */
+    handleDragend(event) {
+        if (event.target === this) {
+            this._draggedIteration = null;
+            this._setDropIndicatorFrame(null);
+        }
+    }
+
+    /**
+     * Shows the drop indicator where the dragged iteration would be inserted.
+     * @private
+     */
+    handleDragenter(event) {
+        this.handleDragover(event);
+    }
+
+    /**
+     * @private
+     */
+    handleDragover(event) {
+        if (event.target !== this) {
+            return;
+        }
+
+        var dropPosition = this._draggedIteration && this._dropPositionAtPoint(event.clientX, event.clientY);
+
+        this._setDropIndicatorFrame(dropPosition ? this._dropIndicatorFrameForPosition(dropPosition) : null);
+    }
+
+    /**
+     * @private
+     */
+    handleDragleave(event) {
+        if (event.target === this) {
+            this._setDropIndicatorFrame(null);
+        }
+    }
+
+    /**
+     * Determines where the dragged iteration would be inserted if dropped at
+     * the given point: before or after the returned `iteration`, depending on
+     * which half of it (left/right when laid out horizontally, top/bottom when
+     * vertically) the point is in.
+     * @private
+     * @returns {?{iteration: Iteration, rect: Object, isHorizontal: boolean, insertAfter: boolean}}
+     */
+    _dropPositionAtPoint(x, y) {
+        var draggedIteration = this._draggedIteration;
+
+        if (!draggedIteration || draggedIteration.index === null) {
+            return null;
+        }
+
+        var iteration = this._findDropTargetIteration(x, y, draggedIteration),
+            rect = iteration && this._iterationBoundingRect(iteration);
+
+        if (!rect) {
+            return null;
+        }
+
+        var isHorizontal = this._isHorizontalLayoutAroundIteration(iteration, draggedIteration, rect);
+
+        return {
+            iteration: iteration,
+            rect: rect,
+            isHorizontal: isHorizontal,
+            insertAfter: isHorizontal ? x > rect.left + rect.width / 2 : y > rect.top + rect.height / 2,
+        };
+    }
+
+    /**
+     * Computes the viewport frame of the drop indicator line: along the edge of
+     * the target iteration where the dragged iteration would be inserted,
+     * centered in the gap with the adjacent iteration when they are on the
+     * same row (or column).
+     * @private
+     */
+    _dropIndicatorFrameForPosition(dropPosition) {
+        var rect = dropPosition.rect,
+            insertAfter = dropPosition.insertAfter,
+            isHorizontal = dropPosition.isHorizontal,
+            thickness = this.dropIndicatorThickness,
+            neighborRect = this._adjacentIterationBoundingRect(dropPosition.iteration, insertAfter ? 1 : -1),
+            edge;
+
+        if (isHorizontal) {
+            edge = insertAfter ? rect.right : rect.left;
+            if (neighborRect && neighborRect.top < rect.bottom && neighborRect.bottom > rect.top) {
+                edge = insertAfter ? (rect.right + neighborRect.left) / 2 : (neighborRect.right + rect.left) / 2;
+            }
+
+            return { left: edge - thickness / 2, top: rect.top, width: thickness, height: rect.height };
+        }
+
+        edge = insertAfter ? rect.bottom : rect.top;
+        if (neighborRect && neighborRect.left < rect.right && neighborRect.right > rect.left) {
+            edge = insertAfter ? (rect.bottom + neighborRect.top) / 2 : (neighborRect.bottom + rect.top) / 2;
+        }
+
+        return { left: rect.left, top: edge - thickness / 2, width: rect.width, height: thickness };
+    }
+
+    /**
+     * Returns the bounding rect of the closest visible iteration, other than
+     * the dragged one, before (`direction` -1) or after (`direction` 1) the
+     * given iteration.
+     * @private
+     */
+    _adjacentIterationBoundingRect(iteration, direction) {
+        var drawnIterations = this._drawnIterations,
+            candidate,
+            rect,
+            i;
+
+        for (i = iteration._drawnIndex + direction; i >= 0 && i < drawnIterations.length; i += direction) {
+            candidate = drawnIterations[i];
+            if (candidate !== this._draggedIteration && (rect = this._iterationBoundingRect(candidate))) {
+                return rect;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Schedules a draw if the drop indicator frame changed. A null frame hides
+     * the indicator.
+     * @private
+     */
+    _setDropIndicatorFrame(frame) {
+        var current = this._dropIndicatorFrame;
+
+        if (
+            current === frame ||
+            (current &&
+                frame &&
+                current.left === frame.left &&
+                current.top === frame.top &&
+                current.width === frame.width &&
+                current.height === frame.height)
+        ) {
+            return;
+        }
+
+        this._dropIndicatorFrame = frame;
+        this.needsDraw = true;
+    }
+
+    /**
+     * Creates the drop indicator element. It is positioned in viewport
+     * coordinates on the document body so it does not affect the layout of
+     * the iterations (and can be shown for any kind of repetition element,
+     * e.g. a <ul> or <tbody>). It can be styled with the
+     * `mod-Repetition-dropIndicator` class.
+     * @private
+     */
+    _createDropIndicatorElement() {
+        var ownerDocument = this.element.ownerDocument,
+            element = ownerDocument.createElement("div"),
+            style = element.style;
+
+        element.className = "mod-Repetition-dropIndicator";
+        style.position = "fixed";
+        style.pointerEvents = "none";
+        style.zIndex = "2147483647";
+        style.boxSizing = "border-box";
+
+        // Default look, inserted first in <head> so that any application
+        // stylesheet can override it.
+        if (!ownerDocument.getElementById("mod-Repetition-dropIndicator-style")) {
+            var styleElement = ownerDocument.createElement("style"),
+                head = ownerDocument.head || ownerDocument.documentElement;
+
+            styleElement.id = "mod-Repetition-dropIndicator-style";
+            styleElement.textContent =
+                ".mod-Repetition-dropIndicator { background-color: #0A84FF; border-radius: 1px; }";
+            head.insertBefore(styleElement, head.firstChild);
+        }
+
+        return element;
+    }
+
+    /**
+     * @private
+     */
+    _drawDropIndicator() {
+        var frame = this._dropIndicatorFrame,
+            element = this._dropIndicatorElement;
+
+        if (!frame) {
+            if (element && element.parentNode) {
+                element.parentNode.removeChild(element);
+            }
+            return;
+        }
+
+        if (!element) {
+            element = this._dropIndicatorElement = this._createDropIndicatorElement();
+        }
+
+        var style = element.style;
+        style.left = frame.left + "px";
+        style.top = frame.top + "px";
+        style.width = frame.width + "px";
+        style.height = frame.height + "px";
+
+        if (!element.parentNode) {
+            element.ownerDocument.body.appendChild(element);
+        }
+    }
+
+    /**
+     * Finds the iteration under the given point, or the closest one if the
+     * point is in a gap between iterations.
+     * @private
+     */
+    _findDropTargetIteration(x, y, excludedIteration) {
+        var element = document.elementFromPoint(x, y),
+            iteration = element && this._findIterationContainingElement(element);
+
+        if (iteration && iteration !== excludedIteration) {
+            return iteration;
+        }
+
+        var drawnIterations = this._drawnIterations,
+            closestIteration = null,
+            closestDistance = Infinity,
+            rect,
+            dx,
+            dy,
+            distance,
+            i;
+
+        for (i = 0; i < drawnIterations.length; i++) {
+            iteration = drawnIterations[i];
+            if (iteration === excludedIteration || !(rect = this._iterationBoundingRect(iteration))) {
+                continue;
+            }
+
+            dx = x < rect.left ? rect.left - x : x > rect.right ? x - rect.right : 0;
+            dy = y < rect.top ? rect.top - y : y > rect.bottom ? y - rect.bottom : 0;
+            distance = dx * dx + dy * dy;
+
+            if (distance < closestDistance) {
+                closestDistance = distance;
+                closestIteration = iteration;
+            }
+        }
+
+        return closestIteration;
+    }
+
+    /**
+     * Returns the bounding rectangle of all the visible elements of an
+     * iteration, or null if none of them is rendered.
+     * @private
+     */
+    _iterationBoundingRect(iteration) {
+        var rect = null;
+
+        iteration.forEachElement(function (element) {
+            var elementRect = element.getBoundingClientRect();
+
+            if (elementRect.width || elementRect.height) {
+                if (!rect) {
+                    rect = {
+                        left: elementRect.left,
+                        top: elementRect.top,
+                        right: elementRect.right,
+                        bottom: elementRect.bottom,
+                    };
+                } else {
+                    rect.left = Math.min(rect.left, elementRect.left);
+                    rect.top = Math.min(rect.top, elementRect.top);
+                    rect.right = Math.max(rect.right, elementRect.right);
+                    rect.bottom = Math.max(rect.bottom, elementRect.bottom);
+                }
+            }
+        });
+
+        if (rect) {
+            rect.width = rect.right - rect.left;
+            rect.height = rect.bottom - rect.top;
+        }
+
+        return rect;
+    }
+
+    /**
+     * Determines whether iterations flow horizontally around the given
+     * iteration by comparing its position with an adjacent visible iteration.
+     * Falls back to the repetition's flex direction when there is none.
+     * @private
+     */
+    _isHorizontalLayoutAroundIteration(iteration, excludedIteration, rect) {
+        var drawnIterations = this._drawnIterations,
+            index = iteration._drawnIndex,
+            neighborRect = null,
+            candidate,
+            i;
+
+        for (i = index + 1; i < drawnIterations.length && !neighborRect; i++) {
+            candidate = drawnIterations[i];
+            if (candidate !== excludedIteration) {
+                neighborRect = this._iterationBoundingRect(candidate);
+            }
+        }
+
+        for (i = index - 1; i >= 0 && !neighborRect; i--) {
+            candidate = drawnIterations[i];
+            if (candidate !== excludedIteration) {
+                neighborRect = this._iterationBoundingRect(candidate);
+            }
+        }
+
+        if (neighborRect) {
+            var dx = neighborRect.left + neighborRect.width / 2 - (rect.left + rect.width / 2),
+                dy = neighborRect.top + neighborRect.height / 2 - (rect.top + rect.height / 2);
+
+            return Math.abs(dx) > Math.abs(dy);
+        }
+
+        var style = window.getComputedStyle(this.element);
+
+        return style.display.indexOf("flex") !== -1 && style.flexDirection.indexOf("row") === 0;
+    }
+
+    /**
+     * @private
+     */
+    _contentIndexForIteration(iteration) {
+        var content = this.content;
+
+        return content[iteration.index] === iteration.object ? iteration.index : content.indexOf(iteration.object);
+    }
+
+    /**
+     * Moves the object of `draggedIteration` in the content so that it ends up
+     * right before (or after, if `insertAfter`) the object of
+     * `targetIteration`. The move is applied as a single range change so the
+     * selection is preserved.
+     * @private
+     */
+    _moveIterationContent(draggedIteration, targetIteration, insertAfter) {
+        var content = this.content;
+
+        if (!content || typeof content.swap !== "function") {
+            return;
+        }
+
+        var fromIndex = this._contentIndexForIteration(draggedIteration),
+            toIndex = this._contentIndexForIteration(targetIteration);
+
+        if (fromIndex === -1 || toIndex === -1) {
+            return;
+        }
+
+        if (insertAfter) {
+            toIndex++;
+        }
+
+        // Account for the removal of the dragged object from its original spot.
+        if (toIndex > fromIndex) {
+            toIndex--;
+        }
+
+        if (toIndex === fromIndex) {
+            return;
+        }
+
+        var start = Math.min(fromIndex, toIndex),
+            length = Math.abs(fromIndex - toIndex) + 1,
+            objects = content.slice(start, start + length);
+
+        if (fromIndex < toIndex) {
+            objects.push(objects.shift());
+        } else {
+            objects.unshift(objects.pop());
+        }
+
+        content.swap(start, length, objects);
+    }
+
     static {
         Component.defineProperties(Repetition.prototype, {
             /**
@@ -1763,6 +2250,66 @@ exports.Repetition = class Repetition extends Component {
              * @type {boolean}
              */
             isSelectionEnabled: { value: null },
+
+            /**
+             * When true, the iterations of the repetition can be reordered by
+             * dragging and dropping them within the repetition. While being
+             * dragged, an iteration is hidden from the list (move operation).
+             * When dropped over another iteration, the dragged object is moved
+             * in the content before that iteration if the pointer is in its
+             * left (horizontal layout) or top (vertical layout) half, after it
+             * otherwise.
+             *
+             * Only the first element of an iteration is hidden while dragging,
+             * so iterations should have a single root element.
+             * @type {boolean}
+             */
+            _isDraggable: { value: false },
+
+            isDraggable: {
+                get: function () {
+                    return this._isDraggable;
+                },
+                set: function (value) {
+                    value = !!value;
+
+                    if (this._isDraggable !== value) {
+                        this._isDraggable = value;
+
+                        if (value) {
+                            this._enableDragging();
+                        } else {
+                            this._disableDragging();
+                        }
+                    }
+                },
+            },
+
+            /**
+             * The iteration currently being dragged, if any.
+             * @private
+             */
+            _draggedIteration: { value: null },
+
+            /**
+             * The thickness, in pixels, of the line shown between iterations
+             * while dragging to indicate where the dragged iteration would be
+             * inserted. The line can be styled with the
+             * `mod-Repetition-dropIndicator` CSS class.
+             * @type {number}
+             */
+            dropIndicatorThickness: { value: 2 },
+
+            /**
+             * Viewport frame of the drop indicator, or null when hidden.
+             * @private
+             */
+            _dropIndicatorFrame: { value: null },
+
+            /**
+             * @private
+             */
+            _dropIndicatorElement: { value: null },
 
             allowsMultipleSelection: {
                 set: function (allowsMultipleSelection) {

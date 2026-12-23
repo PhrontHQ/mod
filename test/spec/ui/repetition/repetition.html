@@ -629,6 +629,15 @@ POSSIBILITY OF SUCH DAMAGE.
                         {"a": "2-1", "b": "2-2"}
                     ]
                 }
+            },
+
+            "draggableRepetition": {
+                "prototype": "mod/ui/repetition.mod",
+                "values": {
+                    "element": {"#": "draggableRepetition"},
+                    "content": ["a", "b", "c", "d"],
+                    "isDraggable": true
+                }
             }
 
     }</script>
@@ -848,5 +857,10 @@ POSSIBILITY OF SUCH DAMAGE.
             <td><span data-mod-id="tableElementB"></span></td>
         </tr>
     </table>
+
+    <h2>Draggable Repetition</h2>
+    <ul data-mod-id="draggableRepetition" class="draggableRepetition" style="padding: 10px 0 10px 40px;">
+        <li style="height: 20px;">Item being dragged</li>
+    </ul>
 </body>
 </html>

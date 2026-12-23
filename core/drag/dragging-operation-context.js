@@ -10,6 +10,14 @@ exports.DraggingOperationContext = Montage.specialize({
         value: null
     },
 
+    /**
+     * The element being dragged: the draggable's element unless a dragstart
+     * listener provided another one through `dataTransfer.draggedElement`.
+     */
+    draggedElement: {
+        value: null
+    },
+
     startPositionX: {
         value: 0
     },
