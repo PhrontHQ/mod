@@ -1,0 +1,56 @@
+{
+    "root": {
+        "value": {
+            "onPerformanceTarget": {
+                "@": "onPerformanceTarget"
+            },
+            "abovePerformanceTarget": {
+                "@": "abovePerformanceTarget"
+            },
+            "belowPerformanceTarget": {
+                "@": "belowPerformanceTarget"
+            },
+            "atLeastPerformanceTarget": {
+                "@": "atLeastPerformanceTarget"
+            },
+            "atMostPerformanceTarget": {
+                "@": "atMostPerformanceTarget"
+            }
+        }
+    },
+    "onPerformanceTarget": {
+        "prototype": "core/criteria",
+        "values": {
+            "name": "On Target",
+            "expression": "performance == performanceTarget"
+        }
+    },
+    "abovePerformanceTarget": {
+        "prototype": "core/criteria",
+        "values": {
+            "name": "Above Target",
+            "expression": "performance > performanceTarget"
+        }
+    },
+    "belowPerformanceTarget": {
+        "prototype": "core/criteria",
+        "values": {
+            "name": "Below Target",
+            "expression": "performance < performanceTarget"
+        }
+    },
+    "atLeastPerformanceTarget": {
+        "prototype": "core/criteria",
+        "values": {
+            "name": "On/above Target",
+            "expression": "performance >= performanceTarget"
+        }
+    },
+    "atMostPerformanceTarget": {
+        "prototype": "core/criteria",
+        "values": {
+            "name": "On/below Target",
+            "expression": "performance <= performanceTarget"
+        }
+    }
+}
