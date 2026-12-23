@@ -17,7 +17,7 @@
         }
     },
     "PartyRoleAssignmentDescriptor": {
-        "object": "./party-role-assignment.mjson"
+        "object": "../party/party-role-assignment.mjson"
     },
     "tenantUniqueId": {
         "prototype": "core/meta/property-descriptor",
