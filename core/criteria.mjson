@@ -1,4 +1,12 @@
 {
+    "nameDescriptor": {
+        "prototype": "./meta/property-descriptor",
+        "values": {
+            "name": "name",
+            "valueType": "string",
+            "description": "User-facing name, e.g. 'On/below Target'. Optional."
+        }
+    },
     "expressionDescriptor": {
         "prototype": "./meta/property-descriptor",
         "values": {
@@ -28,12 +36,14 @@
         "values": {
             "name": "Criteria",
             "propertyDescriptors": [
+                { "@": "nameDescriptor" },
                 { "@": "expressionDescriptor" },
                 { "@": "parametersDescriptor" },
                 { "@": "syntaxDescriptor" }
             ],
             "propertyDescriptorGroups": {
                 "all": [
+                    { "@": "nameDescriptor" },
                     { "@": "expressionDescriptor" },
                     { "@": "parametersDescriptor" },
                     { "@": "syntaxDescriptor" }
