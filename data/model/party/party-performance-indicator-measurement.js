@@ -5,6 +5,25 @@ const { OrderDirection } = require("../order-rule");
 const evaluate = require("core/frb/evaluate");
 
 /**
+ * Largest relative difference between a performance and its target that is
+ * only floating-point rounding. Rounding differences are around 1e-16, so
+ * 1e-12 leaves a wide margin and stays far below any real difference.
+ * @type {number}
+ */
+const ROUNDING_TOLERANCE = 1e-12;
+
+/**
+ * True when two numbers differ by no more than floating-point rounding.
+ * False when either is undefined.
+ * @param {number|undefined} aNumber
+ * @param {number|undefined} anotherNumber
+ * @returns {boolean}
+ */
+function isEqualWithinRounding(aNumber, anotherNumber) {
+    return Math.abs(aNumber - anotherNumber) <= ROUNDING_TOLERANCE * Math.max(Math.abs(aNumber), Math.abs(anotherNumber));
+}
+
+/**
  * A performance indicator's results for one subject over one time range,
  * its measuredTimeRange (e.g. June 2026).
  *
@@ -243,6 +262,12 @@ class PartyPerformanceIndicatorMeasurement extends DataObject {
      * Criteria can read them as `performance` or `$performance`, `performanceTarget` or
      * `$performanceTarget`.
      *
+     * A calculated performance can equal its target and still differ in the last
+     * decimal (22.222222222222225 vs 22.22222222222222). When the two differ by no
+     * more than rounding, the criteria get the target's value for both, so that
+     * ==, <=, >=, < and > all give the right answer. Only the target itself is
+     * covered: a limit calculated in the criteria (performanceTarget * 1.1) isn't.
+     *
      * - isSuccessCriteriaMet: unset (unknown) when an input is missing.
      * - isWarningCriteriaMet: a warning only makes sense when the target isn't
      *   reached, so the warning criteria are evaluated only when the success
@@ -253,9 +278,15 @@ class PartyPerformanceIndicatorMeasurement extends DataObject {
     evaluateCriteria() {
         const performance = this.performance;
         const target = this.performanceTarget;
-        const scope = performance && target
-            ? { performance: performance.canonicalValue, performanceTarget: target.canonicalValue }
-            : undefined;
+        let scope;
+        if (performance && target) {
+            const performanceValue = performance.canonicalValue;
+            const targetValue = target.canonicalValue;
+            scope = {
+                performance: isEqualWithinRounding(performanceValue, targetValue) ? targetValue : performanceValue,
+                performanceTarget: targetValue
+            };
+        }
         const evaluateCriteria = (criteria) =>
             scope && criteria && criteria.expression ? !!evaluate(criteria.expression, scope, scope) : undefined;
 
