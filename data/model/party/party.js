@@ -86,11 +86,44 @@ exports.Party = class Party extends DataObject {
             profiles: { value: undefined },
 
             /**
-             * The party's board: the performance indicators it treats as key.
+             * Key performance indicators defined on this party itself. Usually
+             * on a type (the "Safety" pillar); on an instance, only what it
+             * adds or overrides.
              * @type {PartyPerformanceIndicator[]}
              * @public
              */
-            keyPerformanceIndicators: { value: undefined },
+            ownKeyPerformanceIndicators: { value: undefined },
+
+            /**
+             * The party's board: ownKeyPerformanceIndicators merged along the
+             * type chain, keyed by performance indicator. One defined closer to
+             * the instance replaces the inherited one entirely.
+             * WARNING: reads ownKeyPerformanceIndicators as they are along the
+             * type chain; they must be fetched first.
+             * TODO: take care of that at the descriptor level, with FRB's traverse operator.
+             * @type {PartyPerformanceIndicator[]}
+             * @public
+             */
+            keyPerformanceIndicators: {
+                get: function () {
+                    const byPerformanceIndicator = new Map();
+                    const visitedParties = new Set();
+                    let aParty = this;
+                    while (aParty && !visitedParties.has(aParty)) {
+                        visitedParties.add(aParty);
+                        if (aParty.ownKeyPerformanceIndicators) {
+                            for (const aPartyPerformanceIndicator of aParty.ownKeyPerformanceIndicators) {
+                                const performanceIndicator = aPartyPerformanceIndicator.performanceIndicator;
+                                if (!byPerformanceIndicator.has(performanceIndicator)) {
+                                    byPerformanceIndicator.set(performanceIndicator, aPartyPerformanceIndicator);
+                                }
+                            }
+                        }
+                        aParty = aParty.type;
+                    }
+                    return Array.from(byPerformanceIndicator.values());
+                }
+            },
 
             /**
              * Measurements whose subject is this party.
@@ -124,16 +157,16 @@ exports.Party = class Party extends DataObject {
             },
 
             /**
-             * ownAssignableRoles merged along the type chain, keyed by role:
+             * ownPartyAssignableRoles merged along the type chain, keyed by role:
              * a role defined closer to the instance wins. Same helper as Issue's.
-             * WARNING: reads ownAssignableRoles as they are along the type chain;
+             * WARNING: reads ownPartyAssignableRoles as they are along the type chain;
              * they must be fetched first.
              * TODO: take care of that at the descriptor level, with FRB's traverse operator.
              * @type {PartyAssignableRole[]}
              */
             assignableRoles: {
                 get: function () {
-                    return assignableRolesAlongTypeChain(this, "ownAssignableRoles");
+                    return assignableRolesAlongTypeChain(this, "ownPartyAssignableRoles");
                 }
             },
 
@@ -173,12 +206,15 @@ exports.Party = class Party extends DataObject {
     }
 
     /**
-     * keyPerformanceIndicators sorted by `order` (fractional indexing strings).
+     * keyPerformanceIndicators sorted by `order`, a number. Those without one come last.
      * @type {PartyPerformanceIndicator[]}
      */
     get sortedKeyPerformanceIndicators() {
-        return (this.keyPerformanceIndicators || []).slice().sort((a, b) =>
-            a.order < b.order ? -1 : a.order > b.order ? 1 : 0
-        );
+        // keyPerformanceIndicators returns a new array each time, so it's safe to sort in place.
+        return this.keyPerformanceIndicators.sort((a, b) => {
+            const aOrder = a.order ?? Infinity;
+            const bOrder = b.order ?? Infinity;
+            return aOrder < bOrder ? -1 : aOrder > bOrder ? 1 : 0;
+        });
     }
 };

@@ -15,6 +15,7 @@
                 {"@": "contactForms"},
                 {"@": "images"},
                 {"@": "profiles"},
+                {"@": "ownKeyPerformanceIndicators"},
                 {"@": "keyPerformanceIndicators"},
                 {"@": "performanceIndicatorMeasurements"},
                 {"@": "ownPartyAssignableRoles"},
@@ -179,6 +180,19 @@
     "ProfileDescriptor": {
         "object": "./profile.mjson"
     },
+    "ownKeyPerformanceIndicators": {
+        "prototype": "core/meta/property-descriptor",
+        "values": {
+            "name": "ownKeyPerformanceIndicators",
+            "valueType": "array",
+            "cardinality": -1,
+            "valueDescriptor": {
+                "@": "PartyPerformanceIndicatorDescriptor"
+            },
+            "inversePropertyName": "subject",
+            "description": "Key performance indicators defined on this party itself, with their order, visibility, and the party's own performance target, success criteria and warning criteria. Usually on a type (the \"Safety\" pillar); on an instance, only what it adds or overrides."
+        }
+    },
     "keyPerformanceIndicators": {
         "prototype": "core/meta/property-descriptor",
         "values": {
@@ -188,8 +202,8 @@
             "valueDescriptor": {
                 "@": "PartyPerformanceIndicatorDescriptor"
             },
-            "inversePropertyName": "subject",
-            "description": "The party's board: the performance indicators it treats as key, with their order, visibility, and the party's own performance target, success criteria and warning criteria."
+            "isDerived": true,
+            "description": "Derived: the party's board, ownKeyPerformanceIndicators merged along the type chain, keyed by performance indicator. One defined closer to the instance replaces the inherited one entirely, including its order and visibility."
         }
     },
     "PartyPerformanceIndicatorDescriptor": {

@@ -75,7 +75,7 @@
             "valueDescriptor": {
                 "@": "PartyDescriptor"
             },
-            "inversePropertyName": "keyPerformanceIndicators",
+            "inversePropertyName": "ownKeyPerformanceIndicators",
             "description": "The party for which the indicator is key: a control center, a pillar, a team... Named like a measurement's subject, so a measurement and its PartyPerformanceIndicator share the same subject."
         }
     },
@@ -98,7 +98,7 @@
             "name": "order",
             "valueType": "number",
             "cardinality": 1,
-            "description": "Sortable-in-place position (fractional indexing) for drag-reorder."
+            "description": "Position on the board, ascending. A number, so an entry can be placed between two others (1.5)."
         }
     },
     "isHidden": {
