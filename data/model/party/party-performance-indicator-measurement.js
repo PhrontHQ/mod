@@ -258,7 +258,7 @@ class PartyPerformanceIndicatorMeasurement extends DataObject {
 
     /**
      * Evaluates the success criteria with `performance` and `performanceTarget`,
-     * in canonical units.
+     * in canonical units (money: in their currency).
      * Criteria can read them as `performance` or `$performance`, `performanceTarget` or
      * `$performanceTarget`.
      *
@@ -268,7 +268,12 @@ class PartyPerformanceIndicatorMeasurement extends DataObject {
      * ==, <=, >=, < and > all give the right answer. Only the target itself is
      * covered: a limit calculated in the criteria (performanceTarget * 1.1) isn't.
      *
-     * - isSuccessCriteriaMet: unset (unknown) when an input is missing.
+     * Money has no canonical value, because currencies have no fixed conversion.
+     * As in Quantity.compare(), plain values are used when both are in the same
+     * currency. In different currencies, they can't be compared.
+     *
+     * - isSuccessCriteriaMet: unset (unknown) when an input is missing, or when the
+     *   performance and its target can't be compared.
      * - isWarningCriteriaMet: a warning only makes sense when the target isn't
      *   reached, so the warning criteria are evaluated only when the success
      *   criteria aren't met; false when they are; unset when there are no
@@ -280,12 +285,18 @@ class PartyPerformanceIndicatorMeasurement extends DataObject {
         const target = this.performanceTarget;
         let scope;
         if (performance && target) {
-            const performanceValue = performance.canonicalValue;
-            const targetValue = target.canonicalValue;
-            scope = {
-                performance: isEqualWithinRounding(performanceValue, targetValue) ? targetValue : performanceValue,
-                performanceTarget: targetValue
-            };
+            let performanceValue = performance.canonicalValue;
+            let targetValue = target.canonicalValue;
+            if ((performanceValue === undefined || targetValue === undefined) && performance.unit === target.unit) {
+                performanceValue = performance.value;
+                targetValue = target.value;
+            }
+            if (Number.isFinite(performanceValue) && Number.isFinite(targetValue)) {
+                scope = {
+                    performance: isEqualWithinRounding(performanceValue, targetValue) ? targetValue : performanceValue,
+                    performanceTarget: targetValue
+                };
+            }
         }
         const evaluateCriteria = (criteria) =>
             scope && criteria && criteria.expression ? !!evaluate(criteria.expression, scope, scope) : undefined;
